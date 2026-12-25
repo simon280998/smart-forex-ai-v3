@@ -16,7 +16,7 @@ Prototype aplikasi web/PWA untuk Android Chrome. Tidak memerlukan VPS dan tidak 
 4. Pilih simbol Gold/XAU yang muncul pada daftar aktif. Jika tidak ada, jangan pilih instrumen lain sebagai pengganti XAUUSD.
 5. Pilih timeframe dan tunggu data cukup (minimal 200 candle untuk sinyal).
 
-Aplikasi memakai Deriv public market feed (legacy WebSocket v3) untuk kompatibilitas dengan endpoint `active_symbols`, `ticks_history`, dan `ticks`. API/endpoint dan ketersediaan simbol dapat berubah; jika koneksi gagal, periksa dokumentasi resmi Deriv.
+Aplikasi memakai Deriv public WebSocket endpoint (tanpa autentikasi) untuk data market. App ID dan PAT tidak ditanam di halaman publik. Endpoint dan schema aktif dapat berubah; jika koneksi gagal, periksa dokumentasi resmi Deriv.
 
 ## Catatan penting
 - Harga Deriv tidak sama persis dengan harga Exness Standard MT5. Bandingkan spread dan harga di Exness sebelum keputusan trading.
