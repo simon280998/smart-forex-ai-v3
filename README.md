@@ -11,9 +11,8 @@ Prototype aplikasi web/PWA untuk Android Chrome. Tidak memerlukan VPS dan tidak 
 
 ## Menghubungkan data
 1. Buat/daftarkan aplikasi pada portal developer Deriv: https://developers.deriv.com/
-2. Masukkan App ID pada kolom aplikasi. `1089` disediakan hanya untuk uji coba awal; buat App ID sendiri untuk penggunaan pribadi.
 3. Tekan Hubungkan market.
-4. Pilih simbol Gold/XAU yang muncul pada daftar aktif. Jika tidak ada, jangan pilih instrumen lain sebagai pengganti XAUUSD.
+4. Pilih XAUUSD (Gold/USD) atau BTCUSD (Bitcoin/USD) jika tersedia pada daftar aktif. Ketersediaan simbol bergantung pada feed Deriv.
 5. Pilih timeframe dan tunggu data cukup (minimal 200 candle untuk sinyal).
 
 Aplikasi memakai Deriv public WebSocket endpoint (tanpa autentikasi) untuk data market. App ID dan PAT tidak ditanam di halaman publik. Endpoint dan schema aktif dapat berubah; jika koneksi gagal, periksa dokumentasi resmi Deriv.
