@@ -127,7 +127,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   disconnect(false);status('Menghubungkan…');$('connectBtn').disabled=true;
   const ws=new WebSocket('wss://api.derivws.com/trading/v1/options/ws/public');
   state.ws=ws;
-  ws.onopen=()=>{state.connected=true;status('Terhubung · mencari simbol','ok');$('disconnectBtn').disabled=false;$('connectBtn').disabled=false;send({active_symbols:'brief'});state.timer=setInterval(()=>{send({ping:1});updateFeedAge();},30000);};
+  ws.onopen=()=>{state.connected=true;status('Terhubung · mencari simbol','ok');$('disconnectBtn').disabled=false;$('connectBtn').disabled=false;send({active_symbols:'full'});state.timer=setInterval(()=>{send({ping:1});updateFeedAge();},30000);};
   ws.onmessage=e=>{let d;try{d=JSON.parse(e.data)}catch{return}
    if(d.error){status('API: '+d.error.message,'bad');$('chartInfo').textContent=d.error.message;return;}
    if(d.msg_type==='active_symbols'&&Array.isArray(d.active_symbols)){populateSymbols(d.active_symbols);}
@@ -140,11 +140,11 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
  }
  function disconnect(show=true){if(state.timer)clearInterval(state.timer);if(state.ws){state.ws.onclose=null;state.ws.close();}state.ws=null;state.connected=false;$('connectBtn').disabled=false;$('disconnectBtn').disabled=true;if(show)status('Diputuskan');}
  function populateSymbols(list){
-  const matches=list.filter(x=>/gold|xau|bitcoin|btc/i.test((x.underlying_symbol_name||x.display_name||'')+' '+(x.underlying_symbol||x.symbol||'')));
+  const matches=list.filter(x=>/gold|xau|bitcoin|btc/i.test([x.underlying_symbol_name,x.display_name,x.underlying_symbol,x.symbol,x.market,x.submarket,x.subgroup].filter(Boolean).join(' ')));
   const sel=$('symbol');sel.innerHTML='';
   if(!matches.length){sel.innerHTML='<option value="">XAUUSD/BTCUSD tidak ditemukan</option>';status('Feed aktif · simbol belum ditemukan','bad');$('chartInfo').textContent='Tidak ada simbol XAUUSD atau BTCUSD pada daftar aktif Deriv.';return;}
   matches.forEach(x=>{const o=document.createElement('option');const sym=x.underlying_symbol||x.symbol;const name=x.underlying_symbol_name||x.display_name||sym;o.value=sym;o.textContent=name+' ('+sym+')';sel.appendChild(o);});
-  const preferred=matches.find(x=>/gold|xau/i.test((x.underlying_symbol_name||x.display_name||'')+' '+(x.underlying_symbol||x.symbol||'')))||matches[0];
+  const preferred=matches.find(x=>/gold|xau/i.test([x.underlying_symbol_name,x.display_name,x.underlying_symbol,x.symbol].filter(Boolean).join(' ')))||matches[0];
   sel.value=preferred.underlying_symbol||preferred.symbol;
   status('Feed aktif · XAUUSD dan BTCUSD jika tersedia','ok');$('chartInfo').textContent=matches.length+' simbol emas/Bitcoin ditemukan. Pilih XAUUSD atau BTCUSD dari daftar.';
   selectSymbol();
