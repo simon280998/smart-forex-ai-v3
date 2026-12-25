@@ -1,0 +1,11 @@
+{
+  "appId": "com.smartforexai.v3",
+  "appName": "Smart Forex AI V3",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
