@@ -214,5 +214,23 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
  if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 })();
 </script>
+
+<script>
+// Update notification for standalone Android APK. APK installation always requires Android user confirmation.
+(async function checkAppUpdate(){
+ const installedVersion='1.0.0';
+ const releaseApi='https://api.github.com/repos/simon280998/smart-forex-ai-v3/releases/latest';
+ const compare=(a,b)=>{const x=a.replace(/^v/i,'').split('.').map(Number),y=b.replace(/^v/i,'').split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d;}return 0;};
+ try{
+  const response=await fetch(releaseApi,{headers:{Accept:'application/vnd.github+json'}});
+  if(!response.ok)return;
+  const release=await response.json();
+  const apk=(release.assets||[]).find(a=>/\\.apk$/i.test(a.name));
+  if(!apk||compare(release.tag_name||'',installedVersion)<=0)return;
+  const go=window.confirm('Smart Forex AI V3 versi '+release.tag_name+' tersedia. Unduh pembaruan APK sekarang? Android akan meminta konfirmasi sebelum memasang.');
+  if(go)window.location.href=apk.browser_download_url;
+ }catch(e){console.log('Pemeriksaan pembaruan dilewati:',e);}
+})();
+</script>
 </body>
 </html>
