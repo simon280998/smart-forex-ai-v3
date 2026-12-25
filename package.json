@@ -1,0 +1,17 @@
+{
+  "name": "smart-forex-ai-v3-android",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Smart Forex AI V3 Android standalone app",
+  "scripts": {
+    "prepare:web": "node scripts/prepare-web.mjs",
+    "android:sync": "npm run prepare:web && cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "6.2.0",
+    "@capacitor/core": "6.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "6.2.0"
+  }
+}
