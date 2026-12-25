@@ -56,15 +56,10 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
    <div id="signalReason" class="small" style="margin-top:5px">Hubungkan feed market untuk memulai analisis.</div>
   </div>
   <div class="grid" style="margin-top:10px">
-   <div class="metric"><span>EMA 20</span><b id="ema20">—</b></div>
-   <div class="metric"><span>EMA 50</span><b id="ema50">—</b></div>
-   <div class="metric"><span>EMA 200</span><b id="ema200">—</b></div>
-   <div class="metric"><span>RSI 14</span><b id="rsi">—</b></div>
-   <div class="metric"><span>MACD</span><b id="macd">—</b></div>
-   <div class="metric"><span>ATR 14</span><b id="atr">—</b></div>
-   <div class="metric"><span>Support (lookback)</span><b id="support">—</b></div>
-   <div class="metric"><span>Resistance (lookback)</span><b id="resistance">—</b></div>
+   <div class="metric"><span>EMA 50 · Arah tren</span><b id="ema50">—</b></div>
+   <div class="metric"><span>RSI 14 · Momentum</span><b id="rsi">—</b></div>
   </div>
+  <p class="small">Hanya dua indikator ditampilkan: EMA 50 untuk arah tren dan RSI 14 untuk kekuatan momentum. Level Stop Loss dihitung dari swing harga, bukan indikator tambahan.</p>
  </section>
 
  <section class="panel">
@@ -108,7 +103,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
 <script>
 (() => {
  const $ = id => document.getElementById(id);
- const state = {ws:null, connected:false, symbol:'', candles:[], lastTickAt:0, lastPrice:null, timer:null, chart:null, candleSeries:null, ema20Series:null, ema50Series:null, ema200Series:null, reconnecting:false};
+ const state = {ws:null, connected:false, symbol:'', candles:[], lastTickAt:0, lastPrice:null, timer:null, chart:null, candleSeries:null, ema50Series:null, reconnecting:false};
  const fmt = n => Number.isFinite(n) ? n.toFixed(2) : '—';
  const timeFmt = t => new Date(t*1000).toLocaleString('id-ID',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'short'});
  function status(text,kind=''){ $('status').textContent=text; $('status').className='pill '+kind; }
@@ -117,9 +112,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   if(!window.LightweightCharts){$('chartInfo').textContent='Chart library gagal dimuat. Periksa internet.';return;}
   state.chart=LightweightCharts.createChart($('chart'),{layout:{background:{color:'#121d2e'},textColor:'#aebdd0'},grid:{vertLines:{color:'#1e2d40'},horzLines:{color:'#1e2d40'}},rightPriceScale:{borderColor:'#2a3b52'},timeScale:{borderColor:'#2a3b52',timeVisible:true,secondsVisible:false},crosshair:{mode:1}});
   state.candleSeries=state.chart.addCandlestickSeries({upColor:'#21c77a',downColor:'#ff6374',borderVisible:false,wickUpColor:'#21c77a',wickDownColor:'#ff6374'});
-  state.ema20Series=state.chart.addLineSeries({color:'#ffc15c',lineWidth:1});
   state.ema50Series=state.chart.addLineSeries({color:'#67a9ff',lineWidth:1});
-  state.ema200Series=state.chart.addLineSeries({color:'#c08cff',lineWidth:1});
   new ResizeObserver(()=>state.chart.applyOptions({width:$('chart').clientWidth})).observe($('chart'));
  }
  function send(obj){if(state.ws&&state.ws.readyState===WebSocket.OPEN)state.ws.send(JSON.stringify(obj));}
@@ -152,7 +145,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
  function selectSymbol(){
   const sym=$('symbol').value;if(!sym||!state.connected)return;
   state.symbol=sym;state.candles=[];state.lastTickAt=0;state.lastPrice=null;
-  state.candleSeries.setData([]);state.ema20Series.setData([]);state.ema50Series.setData([]);state.ema200Series.setData([]);
+  state.candleSeries.setData([]);state.ema50Series.setData([]);
   const gran=Number($('timeframe').value);
   send({ticks_history:sym,adjust_start_time:1,count:500,end:'latest',granularity:gran,style:'candles'});
   send({ticks:sym,subscribe:1});
@@ -181,22 +174,24 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
  function lineData(vals){return vals.map((v,i)=>v==null?null:{time:state.candles[i].time,value:v}).filter(Boolean);}
  function renderAnalysis(){
   const cs=state.candles;if(!cs.length)return;
-  const closes=cs.map(c=>c.close),e20=ema(closes,20),e50=ema(closes,50),e200=ema(closes,200),rs=rsi(closes),at=atr(cs);
-  const macdFast=ema(closes,12),macdSlow=ema(closes,26),macdLine=closes.map((_,i)=>macdFast[i]!=null&&macdSlow[i]!=null?macdFast[i]-macdSlow[i]:null);
-  const validMacd=macdLine.filter(x=>x!=null),sigValid=ema(validMacd,9),macdSignal=Array(cs.length).fill(null);let j=0;for(let i=0;i<macdLine.length;i++)if(macdLine[i]!=null){macdSignal[i]=sigValid[j++];}
-  const i=cs.length-1,last=cs[i],v20=e20[i],v50=e50[i],v200=e200[i],vR=rs[i],vAtr=at[i],vM=macdLine[i],vMs=macdSignal[i];
-  state.ema20Series.setData(lineData(e20));state.ema50Series.setData(lineData(e50));state.ema200Series.setData(lineData(e200));
-  $('ema20').textContent=fmt(v20);$('ema50').textContent=fmt(v50);$('ema200').textContent=fmt(v200);$('rsi').textContent=fmt(vR);$('macd').textContent=vM==null?'—':fmt(vM)+' / '+fmt(vMs);$('atr').textContent=fmt(vAtr);
-  const recent=cs.slice(-50);const sup=Math.min(...recent.map(c=>c.low)),res=Math.max(...recent.map(c=>c.high));$('support').textContent=fmt(sup);$('resistance').textContent=fmt(res);
-  if(cs.length<200||[v20,v50,v200,vR,vAtr,vM,vMs].some(x=>x==null)){setSignal('wait','Data belum cukup untuk analisis (minimal 200 candle dan indikator valid).');clearPlan();return;}
+  const closes=cs.map(c=>c.close),e50=ema(closes,50),rs=rsi(closes);
+  const i=cs.length-1,last=cs[i],v50=e50[i],vR=rs[i];
+  state.ema50Series.setData(lineData(e50));
+  $('ema50').textContent=fmt(v50);$('rsi').textContent=fmt(vR);
+  const recent=cs.slice(-50);const sup=Math.min(...recent.map(c=>c.low)),res=Math.max(...recent.map(c=>c.high));
+  if(cs.length<60||v50==null||vR==null){setSignal('wait','Data belum cukup untuk dua indikator (minimal 60 candle).');clearPlan();return;}
   const age=state.lastTickAt?Date.now()-state.lastTickAt:Infinity;
   if(age>120000){setSignal('wait','Feed tick tidak baru atau market sedang tidak mengirim data. Tunggu pembaruan harga.');clearPlan();return;}
-  let dir='wait',reason='Syarat tren belum selaras.';
-  if(last.close>v20&&v20>v50&&v50>v200&&vR>=50&&vR<=68&&vM>vMs){dir='buy';reason='Tren naik selaras: harga di atas EMA 20/50/200, RSI mendukung, MACD di atas signal.';}
-  else if(last.close<v20&&v20<v50&&v50<v200&&vR<=50&&vR>=32&&vM<vMs){dir='sell';reason='Tren turun selaras: harga di bawah EMA 20/50/200, RSI mendukung, MACD di bawah signal.';}
+  let dir='wait',reason='EMA 50 dan RSI belum memberikan konfirmasi searah.';
+  if(last.close>v50&&vR>=52&&vR<=68){dir='buy';reason='BUY: harga berada di atas EMA 50 (tren naik) dan RSI 14 berada pada zona momentum positif 52–68.';}
+  else if(last.close<v50&&vR>=32&&vR<=48){dir='sell';reason='SELL: harga berada di bawah EMA 50 (tren turun) dan RSI 14 berada pada zona momentum negatif 32–48.';}
+  else if(vR>70||vR<30){reason='WAIT: RSI berada di area ekstrem; hindari mengejar harga dan tunggu konfirmasi baru.';}
   setSignal(dir,reason);if(dir==='wait'){clearPlan();return;}
-  const entry=last.close,sw=cs.slice(-10),stop=dir==='buy'?Math.min(...sw.map(c=>c.low),entry-1.5*vAtr):Math.max(...sw.map(c=>c.high),entry+1.5*vAtr);
-  const distance=Math.abs(entry-stop),target=dir==='buy'?entry+1.5*distance:entry-1.5*distance;
+  const entry=last.close,sw=cs.slice(-10);
+  const stop=dir==='buy'?Math.min(...sw.map(c=>c.low)):Math.max(...sw.map(c=>c.high));
+  const distance=Math.abs(entry-stop);
+  if(!(distance>0&&Number.isFinite(distance))){setSignal('wait','Swing harga belum membentuk jarak Stop Loss yang valid.');clearPlan();return;}
+  const target=dir==='buy'?entry+1.5*distance:entry-1.5*distance;
   $('entry').textContent=fmt(entry);$('sl').textContent=fmt(stop);$('tp').textContent=fmt(target);$('riskDistance').textContent=fmt(distance);
   calcLot(distance);
  }
@@ -209,7 +204,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
  }
  function updateFeedAge(){if(!state.lastTickAt){$('feedAge').textContent='Feed: —';return;}const sec=Math.floor((Date.now()-state.lastTickAt)/1000);$('feedAge').textContent='Update '+sec+' dtk lalu';if(sec>120){status('Feed stale · WAIT','bad');setSignal('wait','Feed harga tidak diperbarui lebih dari 120 detik.');}}
  function aiPrompt(){
-  const payload={symbol:state.symbol,timeframe:$('timeframe').selectedOptions[0]?.text,price:state.lastPrice,candles:state.candles.slice(-60),indicators:{ema20:$('ema20').textContent,ema50:$('ema50').textContent,ema200:$('ema200').textContent,rsi:$('rsi').textContent,macd:$('macd').textContent,atr:$('atr').textContent,support:$('support').textContent,resistance:$('resistance').textContent},technical_signal:$('signalText').textContent,technical_reason:$('signalReason').textContent};
+  const payload={symbol:state.symbol,timeframe:$('timeframe').selectedOptions[0]?.text,price:state.lastPrice,candles:state.candles.slice(-60),indicators:{ema50:$('ema50').textContent,rsi14:$('rsi').textContent},technical_signal:$('signalText').textContent,technical_reason:$('signalReason').textContent};
   return 'Analisis data market XAUUSD berikut secara konservatif untuk pemula. Jangan mengarang harga. Jika data tidak cukup, jawab WAIT. Jangan menyarankan entry tanpa Stop Loss. Jelaskan risiko dan kondisi invalidasi. Data feed adalah Deriv, bukan harga broker Exness.\\n\\n'+JSON.stringify(payload);
  }
  $('connectBtn').onclick=connect;$('disconnectBtn').onclick=()=>disconnect();$('symbol').onchange=selectSymbol;$('timeframe').onchange=()=>{if(state.symbol)selectSymbol();};
