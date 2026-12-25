@@ -40,11 +40,11 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
    <div class="row"><button id="connectBtn" class="primary">Hubungkan market</button><button id="disconnectBtn" class="secondary" disabled>Putuskan</button></div>
   </div>
   <div class="row" style="margin-top:12px">
-   <div class="field"><label>Deriv App ID</label><input id="appId" inputmode="numeric" value="1089" placeholder="Masukkan App ID"></div>
+   
    <div class="field"><label>Simbol market</label><select id="symbol"><option value="">Hubungkan untuk mencari simbol…</option></select></div>
    <div class="field"><label>Timeframe</label><select id="timeframe"><option value="60">M1</option><option value="300" selected>M5</option><option value="900">M15</option><option value="3600">H1</option></select></div>
   </div>
-  <div class="small" style="margin-top:7px">App ID 1089 hanya untuk pengujian awal. Buat App ID sendiri di akun developer Deriv untuk penggunaan pribadi. Simbol emas harus ditemukan dari daftar market aktif; aplikasi tidak akan mengganti XAUUSD dengan instrumen lain secara diam-diam.</div>
+  <div class="small" style="margin-top:7px">Feed publik Deriv tidak memerlukan App ID atau PAT. App ID milikmu sudah tercatat di dashboard, tetapi tidak perlu ditaruh di halaman publik. Simbol emas harus ditemukan dari daftar market aktif; aplikasi tidak akan mengganti XAUUSD dengan instrumen lain secara diam-diam.</div>
   <div class="chart-head" style="margin-top:14px"><b>Grafik candlestick</b><span class="small" id="chartInfo">Menunggu feed</span></div>
   <div id="chart"></div>
  </section>
