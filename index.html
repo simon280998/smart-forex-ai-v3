@@ -124,10 +124,8 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
  }
  function send(obj){if(state.ws&&state.ws.readyState===WebSocket.OPEN)state.ws.send(JSON.stringify(obj));}
  function connect(){
-  const appId=$('appId').value.trim();
-  if(!/^\d+$/.test(appId)){alert('Masukkan Deriv App ID berupa angka.');return;}
   disconnect(false);status('Menghubungkan…');$('connectBtn').disabled=true;
-  const ws=new WebSocket('wss://ws.derivws.com/websockets/v3?app_id='+encodeURIComponent(appId));
+  const ws=new WebSocket('wss://api.derivws.com/trading/v1/options/ws/public');
   state.ws=ws;
   ws.onopen=()=>{state.connected=true;status('Terhubung · mencari simbol','ok');$('disconnectBtn').disabled=false;$('connectBtn').disabled=false;send({active_symbols:'brief'});state.timer=setInterval(()=>{send({ping:1});updateFeedAge();},30000);};
   ws.onmessage=e=>{let d;try{d=JSON.parse(e.data)}catch{return}
