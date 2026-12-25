@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<meta name="description" content="Smart Forex AI V3 - monitor XAUUSD on demand">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Smart Forex AI V3</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--panel2:#18263a;--line:#2a3b52;--text:#e8eef7;--muted:#9eafc4;--green:#21c77a;--red:#ff6374;--amber:#ffc15c;--blue:#67a9ff}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(180deg,#0b1220,#101b2b);color:var(--text);font:14px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{padding:16px 15px 12px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#0b1220ee;backdrop-filter:blur(12px);z-index:5}
+.brand{font-weight:800;font-size:17px;letter-spacing:.2px}.sub{color:var(--muted);font-size:11px;margin-top:2px}.pill{border:1px solid var(--line);border-radius:99px;padding:6px 9px;color:var(--muted);font-size:11px;white-space:nowrap}.pill.ok{color:var(--green);border-color:#176b4a}.pill.bad{color:var(--red);border-color:#73313b}
+main{max-width:1050px;margin:auto;padding:12px;display:grid;gap:12px}
+.panel{background:linear-gradient(145deg,var(--panel),#101a29);border:1px solid var(--line);border-radius:15px;padding:13px;box-shadow:0 8px 25px #0002}
+.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}.grow{flex:1;min-width:0}
+label{display:block;color:var(--muted);font-size:11px;margin-bottom:5px}
+input,select,button{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:10px;min-height:40px}
+input{width:100%;min-width:0}select{max-width:100%}button{cursor:pointer;font-weight:650}button.primary{background:#176b4a;border-color:#238b62}button.secondary{background:#1b2d45}button:disabled{opacity:.5;cursor:not-allowed}
+.field{flex:1;min-width:125px}.small{font-size:11px;color:var(--muted);line-height:1.45}.price{font-size:29px;font-weight:800;letter-spacing:-.7px;font-variant-numeric:tabular-nums}.price-meta{font-size:11px;color:var(--muted)}
+#chart{height:310px;width:100%;margin-top:8px}.chart-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.signal{border-radius:12px;padding:15px;border:1px solid var(--line);background:#152236}.signal strong{font-size:25px;letter-spacing:1px}.signal.buy{border-color:#176b4a;background:#102a25}.signal.sell{border-color:#803441;background:#2a1720}.signal.wait{border-color:#66502b;background:#2b2417}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.metric{background:#142135;border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0}.metric b{display:block;font-size:16px;margin-top:4px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.metric span{color:var(--muted);font-size:11px}
+table{width:100%;border-collapse:collapse;font-size:12px}td{padding:8px 4px;border-bottom:1px solid var(--line)}td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+details summary{cursor:pointer;font-weight:700;padding:3px 0 10px} .notice{border-left:3px solid var(--amber);padding:8px 10px;background:#2a2419;color:#e8d6b1;border-radius:5px;font-size:11px;line-height:1.5}
+footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px}
+@media(min-width:760px){main{grid-template-columns:1.35fr .85fr;align-items:start}.wide{grid-column:1/-1}#chart{height:430px}.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header>
+ <div><div class="brand">◈ SMART FOREX AI V3</div><div class="sub">HYBRID · ON-DEMAND · XAUUSD</div></div>
+ <div id="status" class="pill">Belum terhubung</div>
+</header>
+<main>
+ <section class="panel wide">
+  <div class="row between">
+   <div><div class="price" id="price">—</div><div class="price-meta" id="priceMeta">Belum ada data market</div></div>
+   <div class="row"><button id="connectBtn" class="primary">Hubungkan market</button><button id="disconnectBtn" class="secondary" disabled>Putuskan</button></div>
+  </div>
+  <div class="row" style="margin-top:12px">
+   <div class="field"><label>Deriv App ID</label><input id="appId" inputmode="numeric" value="1089" placeholder="Masukkan App ID"></div>
+   <div class="field"><label>Simbol market</label><select id="symbol"><option value="">Hubungkan untuk mencari simbol…</option></select></div>
+   <div class="field"><label>Timeframe</label><select id="timeframe"><option value="60">M1</option><option value="300" selected>M5</option><option value="900">M15</option><option value="3600">H1</option></select></div>
+  </div>
+  <div class="small" style="margin-top:7px">App ID 1089 hanya untuk pengujian awal. Buat App ID sendiri di akun developer Deriv untuk penggunaan pribadi. Simbol emas harus ditemukan dari daftar market aktif; aplikasi tidak akan mengganti XAUUSD dengan instrumen lain secara diam-diam.</div>
+  <div class="chart-head" style="margin-top:14px"><b>Grafik candlestick</b><span class="small" id="chartInfo">Menunggu feed</span></div>
+  <div id="chart"></div>
+ </section>
+
+ <section class="panel">
+  <div class="row between"><b>Analisis teknikal</b><span class="pill" id="feedAge">Feed: —</span></div>
+  <div id="signal" class="signal wait" style="margin-top:10px">
+   <strong id="signalText">WAIT</strong>
+   <div id="signalReason" class="small" style="margin-top:5px">Hubungkan feed market untuk memulai analisis.</div>
+  </div>
+  <div class="grid" style="margin-top:10px">
+   <div class="metric"><span>EMA 20</span><b id="ema20">—</b></div>
+   <div class="metric"><span>EMA 50</span><b id="ema50">—</b></div>
+   <div class="metric"><span>EMA 200</span><b id="ema200">—</b></div>
+   <div class="metric"><span>RSI 14</span><b id="rsi">—</b></div>
+   <div class="metric"><span>MACD</span><b id="macd">—</b></div>
+   <div class="metric"><span>ATR 14</span><b id="atr">—</b></div>
+   <div class="metric"><span>Support (lookback)</span><b id="support">—</b></div>
+   <div class="metric"><span>Resistance (lookback)</span><b id="resistance">—</b></div>
+  </div>
+ </section>
+
+ <section class="panel">
+  <b>Rencana trading (indikatif)</b>
+  <table style="margin-top:8px">
+   <tr><td>Entry referensi</td><td id="entry">—</td></tr>
+   <tr><td>Stop Loss</td><td id="sl">—</td></tr>
+   <tr><td>Take Profit (1.5R)</td><td id="tp">—</td></tr>
+   <tr><td>Jarak risiko</td><td id="riskDistance">—</td></tr>
+   <tr><td>Estimasi lot</td><td id="lots">Isi parameter modal</td></tr>
+  </table>
+  <div class="small" style="margin-top:8px">Level ini adalah kalkulasi teknikal, bukan instruksi otomatis untuk membuka posisi. Periksa spread, harga bid/ask, ukuran kontrak, dan aturan simbol di Exness.</div>
+ </section>
+
+ <section class="panel">
+  <details open>
+   <summary>Manajemen risiko & kalkulator lot</summary>
+   <div class="row">
+    <div class="field"><label>Modal akun (USD)</label><input id="balance" type="number" min="0" step="any" placeholder="Contoh: 100"></div>
+    <div class="field"><label>Risiko per transaksi (%)</label><input id="riskPct" type="number" min="0.1" max="5" step="0.1" value="1"></div>
+    <div class="field"><label>Ukuran kontrak (oz/lot)</label><input id="contractSize" type="number" min="0" step="any" placeholder="Verifikasi di Exness"></div>
+   </div>
+   <div class="small" style="margin-top:7px">Rumus perkiraan XAUUSD: lot = risiko USD ÷ (jarak SL dalam USD × ukuran kontrak oz/lot). Isi ukuran kontrak sesuai spesifikasi simbol Exness kamu; jangan mengandalkan nilai default yang belum diverifikasi.</div>
+  </details>
+ </section>
+
+ <section class="panel">
+  <b>Lapisan AI eksternal (opsional)</b>
+  <p class="small">Mesin teknikal berjalan lokal tanpa API key. Untuk pendapat AI tambahan, salin ringkasan data ke ChatGPT. Ini bukan koneksi AI otomatis dan tidak memerlukan API key berbayar.</p>
+  <button id="aiBtn" class="secondary" style="width:100%">Salin analisis untuk ChatGPT</button>
+  <div id="copyStatus" class="small" style="margin-top:6px"></div>
+ </section>
+
+ <section class="panel wide">
+  <div class="notice"><b>Peringatan data:</b> feed Deriv adalah harga dari penyedia Deriv, bukan harga Exness Standard MT5. Harga, spread, candle, dan waktu dapat berbeda. Jangan gunakan sinyal ini untuk entry real sebelum membandingkan feed dan mengujinya di akun demo. Jika data terputus, kedaluwarsa, atau candle belum cukup, status harus WAIT.</div>
+  <p class="small">Aplikasi ini hanya membaca data publik. Tidak meminta password Exness/MT5, tidak menempatkan order, dan tidak menjamin profit. Analisis bersifat edukasi; verifikasi semua level di platform broker.</p>
+ </section>
+</main>
+<footer>Chart engine: TradingView Lightweight Charts™ · Open-source Apache 2.0 · Data: Deriv public market feed · V3 prototype</footer>
+<script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
+<script>
+(() => {
+ const $ = id => document.getElementById(id);
+ const state = {ws:null, connected:false, symbol:'', candles:[], lastTickAt:0, lastPrice:null, timer:null, chart:null, candleSeries:null, ema20Series:null, ema50Series:null, ema200Series:null, reconnecting:false};
+ const fmt = n => Number.isFinite(n) ? n.toFixed(2) : '—';
+ const timeFmt = t => new Date(t*1000).toLocaleString('id-ID',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'short'});
+ function status(text,kind=''){ $('status').textContent=text; $('status').className='pill '+kind; }
+ function setSignal(kind,reason){const box=$('signal');box.className='signal '+kind;$('signalText').textContent=kind==='buy'?'BUY':kind==='sell'?'SELL':'WAIT';$('signalReason').textContent=reason;}
+ function initChart(){
+  if(!window.LightweightCharts){$('chartInfo').textContent='Chart library gagal dimuat. Periksa internet.';return;}
+  state.chart=LightweightCharts.createChart($('chart'),{layout:{background:{color:'#121d2e'},textColor:'#aebdd0'},grid:{vertLines:{color:'#1e2d40'},horzLines:{color:'#1e2d40'}},rightPriceScale:{borderColor:'#2a3b52'},timeScale:{borderColor:'#2a3b52',timeVisible:true,secondsVisible:false},crosshair:{mode:1}});
+  state.candleSeries=state.chart.addCandlestickSeries({upColor:'#21c77a',downColor:'#ff6374',borderVisible:false,wickUpColor:'#21c77a',wickDownColor:'#ff6374'});
+  state.ema20Series=state.chart.addLineSeries({color:'#ffc15c',lineWidth:1});
+  state.ema50Series=state.chart.addLineSeries({color:'#67a9ff',lineWidth:1});
+  state.ema200Series=state.chart.addLineSeries({color:'#c08cff',lineWidth:1});
+  new ResizeObserver(()=>state.chart.applyOptions({width:$('chart').clientWidth})).observe($('chart'));
+ }
+ function send(obj){if(state.ws&&state.ws.readyState===WebSocket.OPEN)state.ws.send(JSON.stringify(obj));}
+ function connect(){
+  const appId=$('appId').value.trim();
+  if(!/^\d+$/.test(appId)){alert('Masukkan Deriv App ID berupa angka.');return;}
+  disconnect(false);status('Menghubungkan…');$('connectBtn').disabled=true;
+  const ws=new WebSocket('wss://ws.derivws.com/websockets/v3?app_id='+encodeURIComponent(appId));
+  state.ws=ws;
+  ws.onopen=()=>{state.connected=true;status('Terhubung · mencari simbol','ok');$('disconnectBtn').disabled=false;$('connectBtn').disabled=false;send({active_symbols:'brief',product_type:'basic'});state.timer=setInterval(()=>{send({ping:1});updateFeedAge();},30000);};
+  ws.onmessage=e=>{let d;try{d=JSON.parse(e.data)}catch{return}
+   if(d.error){status('API: '+d.error.message,'bad');$('chartInfo').textContent=d.error.message;return;}
+   if(d.msg_type==='active_symbols'&&Array.isArray(d.active_symbols)){populateSymbols(d.active_symbols);}
+   if(d.msg_type==='history'&&d.history){loadHistory(d.history);}
+   if(d.msg_type==='candles'&&Array.isArray(d.candles)){loadHistory({candles:d.candles});}
+   if(d.msg_type==='tick'&&d.tick){onTick(d.tick);}
+  };
+  ws.onerror=()=>{status('Koneksi bermasalah','bad');$('connectBtn').disabled=false;};
+  ws.onclose=()=>{state.connected=false;clearInterval(state.timer);$('connectBtn').disabled=false;$('disconnectBtn').disabled=true;if(state.lastTickAt)status('Koneksi terputus','bad');else status('Tidak terhubung','bad');};
+ }
+ function disconnect(show=true){if(state.timer)clearInterval(state.timer);if(state.ws){state.ws.onclose=null;state.ws.close();}state.ws=null;state.connected=false;$('connectBtn').disabled=false;$('disconnectBtn').disabled=true;if(show)status('Diputuskan');}
+ function populateSymbols(list){
+  const matches=list.filter(x=>/gold|xau/i.test((x.display_name||'')+' '+(x.symbol||'')));
+  const sel=$('symbol');sel.innerHTML='';
+  if(!matches.length){sel.innerHTML='<option value="">Simbol Gold/XAU tidak ditemukan</option>';status('Feed aktif · simbol belum ditemukan','bad');$('chartInfo').textContent='Tidak ada simbol Gold/XAU pada daftar aktif Deriv.';return;}
+  matches.forEach(x=>{const o=document.createElement('option');o.value=x.symbol;o.textContent=(x.display_name||x.symbol)+' ('+x.symbol+')';sel.appendChild(o);});
+  status('Feed aktif · pilih simbol','ok');$('chartInfo').textContent=matches.length+' simbol emas ditemukan. Pilih simbol yang sesuai.';
+  sel.value=matches[0].symbol;selectSymbol();
+ }
+ function selectSymbol(){
+  const sym=$('symbol').value;if(!sym||!state.connected)return;
+  state.symbol=sym;state.candles=[];state.lastTickAt=0;state.lastPrice=null;
+  state.candleSeries.setData([]);state.ema20Series.setData([]);state.ema50Series.setData([]);state.ema200Series.setData([]);
+  const gran=Number($('timeframe').value);
+  send({ticks_history:sym,adjust_start_time:1,count:500,end:'latest',granularity:gran,style:'candles'});
+  send({ticks:sym,subscribe:1});
+  $('chartInfo').textContent='Memuat candle '+$('timeframe').selectedOptions[0].text+'…';
+ }
+ function loadHistory(history){
+  if(!history.candles)return;
+  state.candles=history.candles.map(c=>({time:Number(c.epoch),open:Number(c.open),high:Number(c.high),low:Number(c.low),close:Number(c.close)})).filter(c=>Number.isFinite(c.close)).sort((a,b)=>a.time-b.time);
+  state.candleSeries.setData(state.candles);$('chartInfo').textContent=state.candles.length+' candle historis · '+state.symbol;
+  renderAnalysis();
+ }
+ function onTick(tick){
+  const epoch=Number(tick.epoch),price=Number(tick.quote);if(!Number.isFinite(epoch)||!Number.isFinite(price))return;
+  state.lastTickAt=Date.now();state.lastPrice=price;
+  $('price').textContent=price.toFixed(2);$('priceMeta').textContent='Deriv · '+state.symbol+' · '+timeFmt(epoch);
+  const sec=Number($('timeframe').value),bucket=Math.floor(epoch/sec)*sec;
+  let last=state.candles[state.candles.length-1];
+  if(!last||bucket>last.time){last={time:bucket,open:price,high:price,low:price,close:price};state.candles.push(last);}
+  else if(bucket===last.time){last.high=Math.max(last.high,price);last.low=Math.min(last.low,price);last.close=price;}
+  if(state.candles.length>700)state.candles=state.candles.slice(-700);
+  state.candleSeries.update(last);renderAnalysis();updateFeedAge();
+ }
+ function ema(values,period){let out=[];if(values.length<period)return out;const k=2/(period+1);let prev=values.slice(0,period).reduce((a,b)=>a+b,0)/period;for(let i=0;i<period-1;i++)out.push(null);out.push(prev);for(let i=period;i<values.length;i++){prev=values[i]*k+prev*(1-k);out.push(prev);}return out;}
+ function rsi(values,p=14){let out=Array(values.length).fill(null);if(values.length<=p)return out;let gain=0,loss=0;for(let i=1;i<=p;i++){let d=values[i]-values[i-1];gain+=Math.max(d,0);loss+=Math.max(-d,0);}let ag=gain/p,al=loss/p;out[p]=al===0?100:100-100/(1+ag/al);for(let i=p+1;i<values.length;i++){let d=values[i]-values[i-1];ag=(ag*(p-1)+Math.max(d,0))/p;al=(al*(p-1)+Math.max(-d,0))/p;out[i]=al===0?100:100-100/(1+ag/al);}return out;}
+ function atr(cs,p=14){let tr=cs.map((c,i)=>i===0?c.high-c.low:Math.max(c.high-c.low,Math.abs(c.high-cs[i-1].close),Math.abs(c.low-cs[i-1].close)));let out=Array(cs.length).fill(null);if(cs.length<=p)return out;let v=tr.slice(1,p+1).reduce((a,b)=>a+b,0)/p;out[p]=v;for(let i=p+1;i<cs.length;i++){v=(v*(p-1)+tr[i])/p;out[i]=v;}return out;}
+ function lineData(vals){return vals.map((v,i)=>v==null?null:{time:state.candles[i].time,value:v}).filter(Boolean);}
+ function renderAnalysis(){
+  const cs=state.candles;if(!cs.length)return;
+  const closes=cs.map(c=>c.close),e20=ema(closes,20),e50=ema(closes,50),e200=ema(closes,200),rs=rsi(closes),at=atr(cs);
+  const macdFast=ema(closes,12),macdSlow=ema(closes,26),macdLine=closes.map((_,i)=>macdFast[i]!=null&&macdSlow[i]!=null?macdFast[i]-macdSlow[i]:null);
+  const validMacd=macdLine.filter(x=>x!=null),sigValid=ema(validMacd,9),macdSignal=Array(cs.length).fill(null);let j=0;for(let i=0;i<macdLine.length;i++)if(macdLine[i]!=null){macdSignal[i]=sigValid[j++];}
+  const i=cs.length-1,last=cs[i],v20=e20[i],v50=e50[i],v200=e200[i],vR=rs[i],vAtr=at[i],vM=macdLine[i],vMs=macdSignal[i];
+  state.ema20Series.setData(lineData(e20));state.ema50Series.setData(lineData(e50));state.ema200Series.setData(lineData(e200));
+  $('ema20').textContent=fmt(v20);$('ema50').textContent=fmt(v50);$('ema200').textContent=fmt(v200);$('rsi').textContent=fmt(vR);$('macd').textContent=vM==null?'—':fmt(vM)+' / '+fmt(vMs);$('atr').textContent=fmt(vAtr);
+  const recent=cs.slice(-50);const sup=Math.min(...recent.map(c=>c.low)),res=Math.max(...recent.map(c=>c.high));$('support').textContent=fmt(sup);$('resistance').textContent=fmt(res);
+  if(cs.length<200||[v20,v50,v200,vR,vAtr,vM,vMs].some(x=>x==null)){setSignal('wait','Data belum cukup untuk analisis (minimal 200 candle dan indikator valid).');clearPlan();return;}
+  const age=state.lastTickAt?Date.now()-state.lastTickAt:Infinity;
+  if(age>120000){setSignal('wait','Feed tick tidak baru atau market sedang tidak mengirim data. Tunggu pembaruan harga.');clearPlan();return;}
+  let dir='wait',reason='Syarat tren belum selaras.';
+  if(last.close>v20&&v20>v50&&v50>v200&&vR>=50&&vR<=68&&vM>vMs){dir='buy';reason='Tren naik selaras: harga di atas EMA 20/50/200, RSI mendukung, MACD di atas signal.';}
+  else if(last.close<v20&&v20<v50&&v50<v200&&vR<=50&&vR>=32&&vM<vMs){dir='sell';reason='Tren turun selaras: harga di bawah EMA 20/50/200, RSI mendukung, MACD di bawah signal.';}
+  setSignal(dir,reason);if(dir==='wait'){clearPlan();return;}
+  const entry=last.close,sw=cs.slice(-10),stop=dir==='buy'?Math.min(...sw.map(c=>c.low),entry-1.5*vAtr):Math.max(...sw.map(c=>c.high),entry+1.5*vAtr);
+  const distance=Math.abs(entry-stop),target=dir==='buy'?entry+1.5*distance:entry-1.5*distance;
+  $('entry').textContent=fmt(entry);$('sl').textContent=fmt(stop);$('tp').textContent=fmt(target);$('riskDistance').textContent=fmt(distance);
+  calcLot(distance);
+ }
+ function clearPlan(){['entry','sl','tp','riskDistance'].forEach(id=>$(id).textContent='—');$('lots').textContent='Menunggu sinyal valid';}
+ function calcLot(distance){
+  const bal=Number($('balance').value),risk=Number($('riskPct').value),contract=Number($('contractSize').value);
+  if(!(bal>0&&risk>0&&contract>0&&distance>0)){$('lots').textContent='Isi modal & ukuran kontrak';return;}
+  const riskCash=bal*risk/100,lot=riskCash/(distance*contract);
+  $('lots').textContent=Number.isFinite(lot)?lot.toFixed(2)+' lot (perkiraan)':'—';
+ }
+ function updateFeedAge(){if(!state.lastTickAt){$('feedAge').textContent='Feed: —';return;}const sec=Math.floor((Date.now()-state.lastTickAt)/1000);$('feedAge').textContent='Update '+sec+' dtk lalu';if(sec>120){status('Feed stale · WAIT','bad');setSignal('wait','Feed harga tidak diperbarui lebih dari 120 detik.');}}
+ function aiPrompt(){
+  const payload={symbol:state.symbol,timeframe:$('timeframe').selectedOptions[0]?.text,price:state.lastPrice,candles:state.candles.slice(-60),indicators:{ema20:$('ema20').textContent,ema50:$('ema50').textContent,ema200:$('ema200').textContent,rsi:$('rsi').textContent,macd:$('macd').textContent,atr:$('atr').textContent,support:$('support').textContent,resistance:$('resistance').textContent},technical_signal:$('signalText').textContent,technical_reason:$('signalReason').textContent};
+  return 'Analisis data market XAUUSD berikut secara konservatif untuk pemula. Jangan mengarang harga. Jika data tidak cukup, jawab WAIT. Jangan menyarankan entry tanpa Stop Loss. Jelaskan risiko dan kondisi invalidasi. Data feed adalah Deriv, bukan harga broker Exness.\\n\\n'+JSON.stringify(payload);
+ }
+ $('connectBtn').onclick=connect;$('disconnectBtn').onclick=()=>disconnect();$('symbol').onchange=selectSymbol;$('timeframe').onchange=()=>{if(state.symbol)selectSymbol();};
+ ['balance','riskPct','contractSize'].forEach(id=>$(id).addEventListener('input',()=>{const txt=$('riskDistance').textContent;calcLot(Number(txt));}));
+ $('aiBtn').onclick=async()=>{try{await navigator.clipboard.writeText(aiPrompt());$('copyStatus').textContent='Ringkasan tersalin. Buka ChatGPT dan tempelkan untuk analisis lanjutan.';window.open('https://chatgpt.com/','_blank','noopener');}catch(e){$('copyStatus').textContent='Clipboard tidak tersedia. Izinkan akses clipboard atau gunakan browser HTTPS.';}};
+ initChart();
+ if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+})();
+</script>
+</body>
+</html>
