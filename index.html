@@ -140,12 +140,14 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
  }
  function disconnect(show=true){if(state.timer)clearInterval(state.timer);if(state.ws){state.ws.onclose=null;state.ws.close();}state.ws=null;state.connected=false;$('connectBtn').disabled=false;$('disconnectBtn').disabled=true;if(show)status('Diputuskan');}
  function populateSymbols(list){
-  const matches=list.filter(x=>/gold|xau/i.test((x.underlying_symbol_name||x.display_name||'')+' '+(x.underlying_symbol||x.symbol||'')));
+  const matches=list.filter(x=>/gold|xau|bitcoin|btc/i.test((x.underlying_symbol_name||x.display_name||'')+' '+(x.underlying_symbol||x.symbol||'')));
   const sel=$('symbol');sel.innerHTML='';
-  if(!matches.length){sel.innerHTML='<option value="">Simbol Gold/XAU tidak ditemukan</option>';status('Feed aktif · simbol belum ditemukan','bad');$('chartInfo').textContent='Tidak ada simbol Gold/XAU pada daftar aktif Deriv.';return;}
+  if(!matches.length){sel.innerHTML='<option value="">XAUUSD/BTCUSD tidak ditemukan</option>';status('Feed aktif · simbol belum ditemukan','bad');$('chartInfo').textContent='Tidak ada simbol XAUUSD atau BTCUSD pada daftar aktif Deriv.';return;}
   matches.forEach(x=>{const o=document.createElement('option');const sym=x.underlying_symbol||x.symbol;const name=x.underlying_symbol_name||x.display_name||sym;o.value=sym;o.textContent=name+' ('+sym+')';sel.appendChild(o);});
-  status('Feed aktif · pilih simbol','ok');$('chartInfo').textContent=matches.length+' simbol emas ditemukan. Pilih simbol yang sesuai.';
-  sel.value=matches[0].underlying_symbol||matches[0].symbol;selectSymbol();
+  const preferred=matches.find(x=>/gold|xau/i.test((x.underlying_symbol_name||x.display_name||'')+' '+(x.underlying_symbol||x.symbol||'')))||matches[0];
+  sel.value=preferred.underlying_symbol||preferred.symbol;
+  status('Feed aktif · XAUUSD dan BTCUSD jika tersedia','ok');$('chartInfo').textContent=matches.length+' simbol emas/Bitcoin ditemukan. Pilih XAUUSD atau BTCUSD dari daftar.';
+  selectSymbol();
  }
  function selectSymbol(){
   const sym=$('symbol').value;if(!sym||!state.connected)return;
