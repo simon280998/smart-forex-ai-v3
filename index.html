@@ -294,6 +294,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   const conflict=mode==='scalping'?((base.score>.22&&(confirm.score<-.28||confirm2.score<-.28))||(base.score<-.22&&(confirm.score>.28||confirm2.score>.28))):((base.score>.22&&confirm.score<-.28)||(base.score<-.22&&confirm.score>.28));
   const summary='Struktur '+cfg.baseName+' '+base.trend+' (EMA20 '+fmt(base.ema20)+' / EMA50 '+fmt(base.ema50)+'), RSI '+fmt(base.rsi)+'. Konfirmasi '+cfg.confirmName+' '+confirm.trend+(confirm2?' dan '+cfg.confirm2Name+' '+confirm2.trend:'')+'. Skor gabungan '+(score*100).toFixed(1)+'; AI '+(ai?.status==='ready'?(aiScore*100).toFixed(1):'belum siap')+'.';
   if(side==='wait'||conflict)return {wait:true,reason:(conflict?'Timeframe utama dan konfirmasi berlawanan. ':'Arah belum cukup kuat untuk entry. ')+summary};
+  if(ai?.status==='ready'&&(ai.decision==='WAIT'||ai.decision.toLowerCase()!==side))return {wait:true,reason:'Filter kualitas AI menahan entry karena keputusan AI '+ai.decision+' belum searah dengan setup '+side.toUpperCase()+'. '+summary};
   const recent=base.rows.slice(-cfg.lookback),buffer=base.atr*.15;
   let sl=side==='buy'?Math.min(...recent.map(c=>c.low))-buffer:Math.max(...recent.map(c=>c.high))+buffer;
   let risk=Math.abs(base.close-sl);
