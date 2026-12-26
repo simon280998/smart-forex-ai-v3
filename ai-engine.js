@@ -7,6 +7,12 @@
  const VERSION=6, HORIZON=3, MIN={m1:240,m5:60,m15:20,m60:20,m1440:10}, DIM=24, MAX_TRAIN=1400, EPOCHS=7;
  const models=new Map(), results=new Map(), clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
  const tanh=(x,s)=>Math.tanh(x/Math.max(s,1e-9));
+ function normalizeCandles(rows){const byTime=new Map();for(const c of Array.isArray(rows)?rows:[]){const v={time:Number(c?.time),open:Number(c?.open),high:Number(c?.high),low:Number(c?.low),close:Number(c?.close)};if(!Object.values(v).every(Number.isFinite))continue;if(v.high<Math.max(v.open,v.close,v.low)||v.low>Math.min(v.open,v.close,v.high))continue;byTime.set(v.time,v);}return [...byTime.values()].sort((a,b)=>a.time-b.time);}
+ function outcomeKey(key,mode){return 'sfaiv4-outcomes-'+String(key).replace(/[^a-z0-9_-]/gi,'_')+'-'+mode;}
+ function getOutcomeStats(key,mode){try{const a=JSON.parse(localStorage.getItem(outcomeKey(key,mode))||'[]');const recent=Array.isArray(a)?a.slice(-100):[];const wins=recent.filter(x=>x==='win').length;return {count:recent.length,wins,winRate:recent.length?wins/recent.length:null};}catch(_){return {count:0,wins:0,winRate:null};}}
+ function adaptiveFloor(key,mode,base){const s=getOutcomeStats(key,mode);if(s.count<12)return base;const adjust=s.winRate<.45?.04:s.winRate>.62?-.015:0;return clamp(base+adjust,base-.015,base+.05);}
+ function recordOutcome(key,mode,outcome){if(!['win','loss'].includes(outcome)||!['scalping','intraday','swing'].includes(mode))return getOutcomeStats(key,mode);try{const k=outcomeKey(key,mode),a=JSON.parse(localStorage.getItem(k)||'[]');a.push(outcome);localStorage.setItem(k,JSON.stringify(a.slice(-100)));}catch(_){}return getOutcomeStats(key,mode);}
+
  const keyFor=k=>'sfaiv4-hybrid-'+String(k).replace(/[^a-z0-9_-]/gi,'_');
  function indicators(cs){
   const n=cs.length,c=cs.map(x=>x.close),ema=p=>{const o=Array(n).fill(null);if(n<p)return o;let v=c.slice(0,p).reduce((a,b)=>a+b,0)/p;o[p-1]=v;const k=2/(p+1);for(let i=p;i<n;i++){v=c[i]*k+v*(1-k);o[i]=v;}return o;};
@@ -44,8 +50,8 @@
  function load(key){if(models.has(key))return models.get(key);try{const m=JSON.parse(localStorage.getItem(keyFor(key))||'null');if(m?.version===VERSION&&m.w?.length===3&&m.w.every(r=>r.length===DIM+1)){models.set(key,m);return m;}}catch(_){}return null;}
  function save(key,m){models.set(key,m);try{localStorage.setItem(keyFor(key),JSON.stringify(m));}catch(_){}}
  function regime(cs,z,i){const a=Math.max(z.a[i]||0,1e-9),trend=Math.abs(((z.e21[i]||z.c[i])-(z.e50[i]||z.c[i]))/a),vol=z.a.slice(Math.max(14,i-50),i+1).filter(x=>x>0).sort((x,y)=>x-y),med=vol.length?vol[Math.floor(vol.length/2)]:a,vr=a/Math.max(med,1e-9);let name=trend>.8?'TRENDING':trend<.22?'RANGING':'TRANSITION';if(vr>2.4)name+=' · HIGH VOL';return {name,trend,volatilityRatio:vr};}
- function analyze(input,key){
-  const m1=(input?.m1||[]).slice(0,-1),m5=(input?.m5||[]).slice(0,-1),m15=(input?.m15||[]).slice(0,-1),m60=(input?.m60||[]).slice(0,-1),m1440=(input?.m1440||[]).slice(0,-1);
+ function analyze(input,key,mode='intraday'){
+  const m1=normalizeCandles(input?.m1).slice(0,-1),m5=normalizeCandles(input?.m5).slice(0,-1),m15=normalizeCandles(input?.m15).slice(0,-1),m60=normalizeCandles(input?.m60).slice(0,-1),m1440=normalizeCandles(input?.m1440).slice(0,-1);
   if(m1.length<MIN.m1||m5.length<MIN.m5||m15.length<MIN.m15||m60.length<MIN.m60||m1440.length<MIN.m1440)return {status:'training',reason:'Pemanasan data: perlu minimal 240 candle M1, 60 M5, 20 M15, 20 H1, dan 10 D1.',samples:0};
   const latest=m1[m1.length-1].time,cacheKey=key+'|'+latest;if(results.has(cacheKey))return results.get(cacheKey);
   const a1=indicators(m1),a5=indicators(m5),a15=indicators(m15),a60=indicators(m60),a1440=indicators(m1440),i=m1.length-1,j5=at(m5,m1[i].time,300),j15=at(m15,m1[i].time,900),j60=at(m60,m1[i].time,3600),j1440=at(m1440,m1[i].time,86400);
@@ -70,14 +76,14 @@
   const total=buy+sell+wait||1;buy/=total;sell/=total;wait/=total;
   const sorted=[buy,sell,wait].sort((a,b)=>b-a),top=sorted[0],margin=top-sorted[1],candidate=buy>sell?'BUY':'SELL';
   const rg=regime(m1,a1,i),opposing=(candidate==='BUY'&&((c5[0]<-.65&&c15[0]<-.65)||(c60[0]<-.65&&c1440[0]<-.65)))||(candidate==='SELL'&&((c5[0]>.65&&c15[0]>.65)||(c60[0]>.65&&c1440[0]>.65)));
-  const extreme=rg.volatilityRatio>3.4,minimum=rg.name.startsWith('RANGING')?.49:.455;
+  const extreme=rg.volatilityRatio>3.4,minimum=adaptiveFloor(key,mode,rg.name.startsWith('RANGING')?.49:.455);
   const confident=top>=minimum&&margin>=.055&&!opposing&&!extreme&&Math.max(buy,sell)>wait;
   const decision=confident?candidate:'WAIT';
-  const result={status:'ready',decision,candidate,probabilities:{buy,sell,wait},modelProbabilities:{buy:raw[2],sell:raw[0],wait:raw[1]},confidence:top,margin,evidence,m5Bias:c5[0],m15Bias:c15[0],h1Bias:c60[0],d1Bias:c1440[0],alignment:!opposing,regime:rg.name,volatilityRatio:rg.volatilityRatio,samples:model.samples,updates:model.updates,validationAccuracy:model.validationAccuracy,validationCount:model.validationCount,brier:model.brier,reason:confident?'Gabungan model adaptif, momentum M1, tren M5/M15/H1/D1, dan kondisi volatilitas mendukung '+candidate+'.':extreme?'Volatilitas ekstrem; risiko sinyal terlalu tinggi.':opposing?'Tren M5 dan M15 berlawanan kuat dengan kandidat arah.':'Keunggulan arah belum melewati ambang kualitas; menunggu lebih baik daripada memaksakan entry.',trainedAt:model.lastTrainedTime};model.lastInputTime=latest;save(key,model);results.set(cacheKey,result);if(results.size>8)results.delete(results.keys().next().value);return result;
+  const result={status:'ready',decision,candidate,probabilities:{buy,sell,wait},modelProbabilities:{buy:raw[2],sell:raw[0],wait:raw[1]},confidence:top,margin,evidence,m5Bias:c5[0],m15Bias:c15[0],h1Bias:c60[0],d1Bias:c1440[0],alignment:!opposing,regime:rg.name,volatilityRatio:rg.volatilityRatio,samples:model.samples,updates:model.updates,validationAccuracy:model.validationAccuracy,validationCount:model.validationCount,brier:model.brier,reason:confident?'Gabungan model adaptif, momentum M1, tren M5/M15/H1/D1, dan kondisi volatilitas mendukung '+candidate+'.':extreme?'Volatilitas ekstrem; risiko sinyal terlalu tinggi.':opposing?'Tren M5 dan M15 berlawanan kuat dengan kandidat arah.':'Keunggulan arah belum melewati ambang kualitas; menunggu lebih baik daripada memaksakan entry.',trainedAt:model.lastTrainedTime,learning:getOutcomeStats(key,mode),adaptiveThreshold:minimum};model.lastInputTime=latest;save(key,model);results.set(cacheKey,result);if(results.size>8)results.delete(results.keys().next().value);return result;
  }
 
  function analyzeScalping(input,key){
-  const m1=(input?.m1||[]).slice(0,-1),m5=(input?.m5||[]).slice(0,-1),m15=(input?.m15||[]).slice(0,-1);
+  const m1=normalizeCandles(input?.m1).slice(0,-1),m5=normalizeCandles(input?.m5).slice(0,-1),m15=normalizeCandles(input?.m15).slice(0,-1);
   if(m1.length<240||m5.length<55||m15.length<55)return {status:'training',reason:'Scalping membutuhkan minimal 240 candle M1, 55 candle M5, dan 55 candle M15 yang sudah tertutup.',samples:0};
   const a1=indicators(m1),a5=indicators(m5),a15=indicators(m15),i=m1.length-1,j5=m5.length-1,j15=m15.length-1;
   if(!a1.a[i]||!a5.a[j5]||!a15.a[j15])return {status:'training',reason:'Indikator M1/M5/M15 belum siap.',samples:0};
@@ -88,9 +94,10 @@
   const alignment=Math.sign(c5[0])===Math.sign(c15[0])&&Math.sign(c5[0])!==0;
   const conflict=(evidence>.2&&(c5[0]<-.55||c15[0]<-.55))||(evidence<-.2&&(c5[0]>.55||c15[0]>.55));
   const confidence=clamp(Math.max(buyRaw,sellRaw)-volatilityPenalty-(alignment?0:.07),0,1);
-  const decision=conflict||rg.volatilityRatio>4||confidence<.61?'WAIT':buyRaw>sellRaw?'BUY':'SELL';
+  const threshold=adaptiveFloor(key,'scalping',.61),learning=getOutcomeStats(key,'scalping');
+  const decision=conflict||rg.volatilityRatio>4||confidence<threshold?'WAIT':buyRaw>sellRaw?'BUY':'SELL';
   const wait=decision==='WAIT'?.55:Math.max(.08,1-confidence),sum=buyRaw+sellRaw+wait;
-  return {status:'ready',decision,candidate:buyRaw>sellRaw?'BUY':'SELL',probabilities:{buy:buyRaw/sum,sell:sellRaw/sum,wait:wait/sum},confidence,evidence,m5Bias:c5[0],m15Bias:c15[0],alignment,regime:rg.name,volatilityRatio:rg.volatilityRatio,samples:m1.length,reason:conflict?'Konflik arah M5/M15 melawan momentum M1; tunggu konfirmasi.':rg.volatilityRatio>4?'Volatilitas M1 ekstrem; hindari sinyal agresif.':decision==='WAIT'?'Momentum, tren M5/M15, atau keyakinan belum cukup kuat.':'Kombinasi momentum M1, struktur tren, dan konfirmasi M5/M15 mendukung '+decision+'.'};
+  return {status:'ready',decision,candidate:buyRaw>sellRaw?'BUY':'SELL',probabilities:{buy:buyRaw/sum,sell:sellRaw/sum,wait:wait/sum},confidence,evidence,m5Bias:c5[0],m15Bias:c15[0],alignment,regime:rg.name,volatilityRatio:rg.volatilityRatio,samples:m1.length,learning,adaptiveThreshold:threshold,reason:conflict?'Konflik arah M5/M15 melawan momentum M1; tunggu konfirmasi.':rg.volatilityRatio>4?'Volatilitas M1 ekstrem; hindari sinyal agresif.':decision==='WAIT'?'Momentum, tren M5/M15, atau keyakinan belum cukup kuat.':'Kombinasi momentum M1, struktur tren, dan konfirmasi M5/M15 mendukung '+decision+'.'};
  }
- window.SmartForexAI={analyze,analyzeScalping,version:VERSION,minimum:MIN};
+ window.SmartForexAI={analyze,analyzeScalping,recordOutcome,getOutcomeStats,version:VERSION,minimum:MIN};
 })();
