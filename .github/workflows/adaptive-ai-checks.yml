@@ -41,7 +41,7 @@ jobs:
           grep -q 'function updateActiveModeZones' index.html
           grep -q 'function selectModeLog' index.html
           grep -q 'id="analysisDecision"' index.html
-          grep -q 'runManualAnalysis();' index.html
+          grep -q "\$('analyzeBtn').onclick=runManualAnalysis;" index.html
           grep -q 'height:178px;max-height:178px' index.html
           grep -q 'function persistModeStore' index.html
           grep -q 'minConfirm:55' index.html
