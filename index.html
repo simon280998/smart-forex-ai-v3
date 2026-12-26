@@ -164,6 +164,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
  }
  function selectSymbol(){
   const sym=$('symbol').value;if(!sym||!state.connected)return;
+  if(state.symbol)send({forget_all:'ticks'});
   state.symbol=sym;state.candles=[];state.lastTickAt=0;state.lastPrice=null;
   state.candleSeries.setData([]);state.ema50Series.setData([]);state.bbUpperSeries.setData([]);state.bbMiddleSeries.setData([]);state.bbLowerSeries.setData([]);state.drawData=null;drawOverlay();
   const gran=Number($('timeframe').value);
