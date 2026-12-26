@@ -36,6 +36,9 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Validate web JavaScript
+        run: npm run check:web
+
       - name: Prepare local web app
         run: npm run prepare:web
 
