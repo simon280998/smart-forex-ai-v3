@@ -70,8 +70,8 @@ public class ApkUpdaterPlugin extends Plugin {
                 Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".apkprovider", apk);
                 Intent install = new Intent(Intent.ACTION_VIEW); install.setDataAndType(uri, "application/vnd.android.package-archive");
                 install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-                getActivity().runOnUiThread(() -> { try { getActivity().startActivity(install); JSObject result = new JSObject(); result.put("status", "installer_opened"); call.resolve(result); releaseCall(call); } catch (Exception e) { call.reject("Tidak dapat membuka pemasang Android: " + e.getMessage()); releaseCall(call); } });
-            } catch (Exception e) { if (apk != null) apk.delete(); call.reject("Pembaruan gagal: " + e.getMessage()); releaseCall(call); }
+                getActivity().runOnUiThread(() -> { try { getActivity().startActivity(install); JSObject result = new JSObject(); result.put("status", "installer_opened"); call.resolve(result); } catch (Exception e) { call.reject("Tidak dapat membuka pemasang Android: " + e.getMessage()); } });
+            } catch (Exception e) { if (apk != null) apk.delete(); call.reject("Pembaruan gagal: " + e.getMessage()); }
             finally { if (connection != null) connection.disconnect(); }
         });
     }
