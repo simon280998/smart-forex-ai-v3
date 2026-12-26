@@ -80,12 +80,12 @@ await writeFile(pluginPath, plugin);
 if (!main.includes('registerPlugin(ApkUpdaterPlugin.class)')) {
   const anchor = 'super.onCreate(savedInstanceState);';
   if (main.includes(anchor)) {
-    main = main.replace(anchor, 'registerPlugin(ApkUpdaterPlugin.class);\\n        ' + anchor);
+    main = main.replace(anchor, 'registerPlugin(ApkUpdaterPlugin.class);\n        ' + anchor);
   } else {
     const classAnchor = 'public class MainActivity extends BridgeActivity {';
     if (!main.includes(classAnchor)) throw new Error('MainActivity class declaration not found');
-    main = main.replace(/^package [^;]+;\\s*/m, match => match + '\\nimport android.os.Bundle;\\n');
-    main = main.replace(classAnchor, classAnchor + '\\n    @Override\\n    public void onCreate(Bundle savedInstanceState) {\\n        registerPlugin(ApkUpdaterPlugin.class);\\n        super.onCreate(savedInstanceState);\\n    }');
+    main = main.replace(/^package [^;]+;\s*/m, match => match + '\nimport android.os.Bundle;\n');
+    main = main.replace(classAnchor, classAnchor + '\n    @Override\n    public void onCreate(Bundle savedInstanceState) {\n        registerPlugin(ApkUpdaterPlugin.class);\n        super.onCreate(savedInstanceState);\n    }');
   }
   await writeFile(mainPath, main);
 }
