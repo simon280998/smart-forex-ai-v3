@@ -1,7 +1,7 @@
 name: Adaptive AI checks
 on:
   push:
-    branches: [main, feat/adaptive-hybrid-ai-v4]
+    branches: [main, feat/multi-timeframe-h1-d1]
   pull_request:
     branches: [main]
 jobs:
@@ -21,4 +21,6 @@ jobs:
           grep -q "window.SmartForexAI" ai-engine.js
           grep -q "window.SFNewsIntel" news-intel.js
           grep -q "news-intel.js" index.html
-          grep -q "historyTargets:{60:301,300:61,900:21}" index.html
+          grep -q "historyTargets:{60:301,300:61,900:61,3600:61,86400:61}" index.html
+          grep -q "m60:state.mtfCandles\[3600\],m1440:state.mtfCandles\[86400\]" index.html
+          grep -q "MIN={m1:240,m5:60,m15:20,m60:20,m1440:10}" ai-engine.js
