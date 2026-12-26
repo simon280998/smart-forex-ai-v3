@@ -210,7 +210,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   const dir=ai.decision.toLowerCase();
   if(dir==='wait'){setSignal('wait',ai.reason+' '+scores+' Sampel belajar: '+ai.samples+'.');clearPlan();return;}
   const closedM1=state.mtfCandles[60].slice(0,-1);const lastM1=closedM1[closedM1.length-1];if(!lastM1){setSignal('wait','Menunggu candle M1 selesai.');clearPlan();return;}const entry=lastM1.close,sw=closedM1.slice(-10);
-  const m1Atr=atr(closedM1).slice(-1)[0]||0;const buffer=m1Atr*.15;const stop=dir==='buy'?Math.min(...sw.map(c=>c.low))-buffer:Math.max(...sw.map(c=>c.high))+buffer;
+  const m1Atr=atr(closedM1).slice(-1)[0]||0;if(m1Atr>0&&state.lastPrice!=null&&Math.abs(state.lastPrice-entry)>m1Atr*.35){setSignal('wait','Harga sudah bergerak terlalu jauh dari entry referensi. Jangan mengejar harga; tunggu setup baru.');clearPlan();return;}const buffer=m1Atr*.15;const stop=dir==='buy'?Math.min(...sw.map(c=>c.low))-buffer:Math.max(...sw.map(c=>c.high))+buffer;
   const distance=Math.abs(entry-stop);
   if(!(distance>0&&Number.isFinite(distance))){setSignal('wait','AI mendeteksi arah, tetapi swing belum menyediakan Stop Loss valid. Tidak ada rencana entry.');clearPlan();return;}
   const target=dir==='buy'?entry+1.5*distance:entry-1.5*distance;
