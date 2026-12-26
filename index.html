@@ -93,7 +93,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
 <script>
 (() => {
  const $ = id => document.getElementById(id);
- const state = {ws:null, connected:false, symbol:'', marketSymbols:[], candles:[], mtfCandles:{60:[],300:[],900:[]}, historyReqs:{}, lastTickAt:0, lastPrice:null, timer:null, chart:null, candleSeries:null, ema50Series:null, bbUpperSeries:null, bbMiddleSeries:null, bbLowerSeries:null, reconnecting:false, drawData:null, autoScroll:false, lastForwardSignalTime:0};
+ const state = {ws:null, connected:false, symbol:'', marketSymbols:[], candles:[], mtfCandles:{60:[],300:[],900:[]}, historyReqs:{}, historyQueue:[], historyActive:null, historySeq:2000, historyTargets:{60:900,300:160,900:60}, lastTickAt:0, lastPrice:null, timer:null, chart:null, candleSeries:null, ema50Series:null, bbUpperSeries:null, bbMiddleSeries:null, bbLowerSeries:null, reconnecting:false, drawData:null, autoScroll:false, lastForwardSignalTime:0};
  const fmt = n => Number.isFinite(n) ? n.toFixed(2) : '—';
  const timeFmt = t => new Date(t*1000).toLocaleString('id-ID',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'short'});
  function status(text,kind=''){ $('status').textContent=text; $('status').className='pill '+kind; }
@@ -116,7 +116,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   state.ws=ws;
   ws.onopen=()=>{state.connected=true;status('Terhubung · mencari simbol','ok');$('disconnectBtn').disabled=false;$('connectBtn').disabled=false;send({active_symbols:'full'});state.timer=setInterval(()=>{send({ping:1});updateFeedAge();},30000);};
   ws.onmessage=e=>{let d;try{d=JSON.parse(e.data)}catch{return}
-   if(d.error){status('API: '+d.error.message,'bad');$('chartInfo').textContent=d.error.message;return;}
+   if(d.error){const rid=Number(d.req_id??d.echo_req?.req_id),failed=state.historyReqs[rid];if(failed){delete state.historyReqs[rid];state.historyActive=null;const have=state.mtfCandles[failed.gran].length;status('Riwayat '+failed.gran+'s gagal','bad');$('chartInfo').textContent='Deriv menolak riwayat M'+(failed.gran/60)+': '+d.error.message+' · data diterima '+have+'/'+state.historyTargets[failed.gran];requestNextHistory();}else{status('API: '+d.error.message,'bad');$('chartInfo').textContent=d.error.message;}return;}
    if(d.msg_type==='active_symbols'&&Array.isArray(d.active_symbols)){populateSymbols(d.active_symbols);}
    if(d.msg_type==='history'&&d.history){loadHistory(d.history,d.req_id);}
    if(d.msg_type==='candles'&&Array.isArray(d.candles)){loadHistory({candles:d.candles},d.req_id);}
@@ -168,15 +168,32 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   if(state.symbol)send({forget_all:'ticks'});
   state.symbol=sym;state.lastForwardSignalTime=0;renderForward();clearPlan();state.mtfCandles={60:[],300:[],900:[]};state.candles=state.mtfCandles[Number($('timeframe').value)]||[];state.historyReqs={};state.lastTickAt=0;state.lastPrice=null;
   state.candleSeries.setData([]);state.ema50Series.setData([]);state.bbUpperSeries.setData([]);state.bbMiddleSeries.setData([]);state.bbLowerSeries.setData([]);state.drawData=null;drawOverlay();
-  [60,300,900].forEach(gran=>{const req=gran+1000;state.historyReqs[req]=gran;send({ticks_history:sym,adjust_start_time:1,count:gran===60?1800:gran===300?400:120,end:'latest',granularity:gran,style:'candles',req_id:req});});
+  state.historyQueue=[60,300,900];state.historyReqs={};state.historyActive=null;requestNextHistory();
   
   send({ticks:sym,subscribe:1});
   $('chartInfo').textContent='Memuat candle '+$('timeframe').selectedOptions[0].text+'…';
  }
+ function requestNextHistory(granOverride,endOverride,countOverride){
+  if(!state.connected||!state.symbol)return;
+  const gran=granOverride||state.historyQueue.shift();
+  if(!gran){state.historyActive=null;$('chartInfo').textContent='Riwayat selesai · M1 '+state.mtfCandles[60].length+'/900 · M5 '+state.mtfCandles[300].length+'/160 · M15 '+state.mtfCandles[900].length+'/60';renderAnalysis();return;}
+  const req=++state.historySeq,count=countOverride??state.historyTargets[gran],end=endOverride||'latest';
+  state.historyReqs[req]={gran,count,end};state.historyActive=req;
+  send({ticks_history:state.symbol,adjust_start_time:1,count,end,granularity:gran,style:'candles',req_id:req});
+ }
  function loadHistory(history,reqId){
-  if(!history.candles)return;
-  const gran=state.historyReqs[Number(reqId)];if(!gran)return;const rows=history.candles.map(c=>({time:Number(c.epoch),open:Number(c.open),high:Number(c.high),low:Number(c.low),close:Number(c.close)})).filter(c=>[c.time,c.open,c.high,c.low,c.close].every(Number.isFinite)&&c.high>=c.low).sort((a,b)=>a.time-b.time);state.mtfCandles[gran]=rows;state.candles=state.mtfCandles[Number($('timeframe').value)]||[];
-  if(gran===Number($('timeframe').value)){state.candleSeries.setData(state.candles);$('chartInfo').textContent=state.candles.length+' candle historis · '+state.symbol;}
+  const req=state.historyReqs[Number(reqId)];if(!req)return;
+  delete state.historyReqs[Number(reqId)];state.historyActive=null;
+  if(!history||!Array.isArray(history.candles)){requestNextHistory();return;}
+  const gran=req.gran,previous=state.mtfCandles[gran],oldestBefore=previous.length?previous[0].time:Infinity;
+  const rows=history.candles.map(c=>({time:Number(c.epoch),open:Number(c.open),high:Number(c.high),low:Number(c.low),close:Number(c.close)})).filter(c=>[c.time,c.open,c.high,c.low,c.close].every(Number.isFinite)&&c.high>=c.low);
+  const merged=new Map(previous.map(c=>[c.time,c]));rows.forEach(c=>merged.set(c.time,c));
+  state.mtfCandles[gran]=Array.from(merged.values()).sort((a,b)=>a.time-b.time);
+  const oldest=state.mtfCandles[gran][0]?.time,newCount=state.mtfCandles[gran].length-previous.length,target=state.historyTargets[gran];
+  state.candles=state.mtfCandles[Number($('timeframe').value)]||[];
+  if(gran===Number($('timeframe').value)){state.candleSeries.setData(state.candles);}
+  if(state.mtfCandles[gran].length<target&&rows.length&&newCount>0&&Number.isFinite(oldest)&&oldest<oldestBefore){requestNextHistory(gran,String(oldest-1),target-state.mtfCandles[gran].length);}
+  else requestNextHistory();
   if(state.autoScroll)centerLastCandle();renderAnalysis();
  }
  function onTick(tick){
