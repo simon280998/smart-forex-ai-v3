@@ -261,7 +261,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   $('mtfD1').textContent=state.mtfCandles[86400].length+' candle';
   $('marketRegime').textContent='Belum dianalisis';
   if(state.lastTickAt&&Date.now()-state.lastTickAt>120000)setSignal('wait','Feed harga tidak baru. Menunggu tick terbaru.');
-  else if(!state.selectedLogId)setSignal('wait','Pilih mode, lalu tekan tombol ANALISA untuk menjalankan mesin analisis.');
+  else if(!state.selectedLogId&&state.aiResult==null)setSignal('wait','Pilih mode, lalu tekan tombol ANALISA untuk menjalankan mesin analisis.');
  }
  function modeConfig(mode){
   return mode==='intraday'?{name:'INTRADAY',base:900,confirm:3600,baseName:'M15',confirmName:'H1',lookback:20,rr:2.0,atrStop:1.6,minBase:60,minConfirm:55}:
@@ -270,7 +270,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
  }
  function modeStoreKey(){return 'sfa-mode-zones-v1-'+String(state.symbol||'unknown').replace(/[^a-z0-9_-]/gi,'_');}
  function persistModeStore(){if(!state.symbol)return;try{localStorage.setItem(modeStoreKey(),JSON.stringify({version:1,logs:state.modeLogs.slice(0,200)}));}catch(error){console.warn('Log analisis tidak dapat disimpan:',error&&error.message);}}
- function loadModeStore(){state.modeLogs=[];state.selectedLogId=null;try{const saved=JSON.parse(localStorage.getItem(modeStoreKey())||'null');if(saved?.version===1&&Array.isArray(saved.logs))state.modeLogs=saved.logs.slice(0,200);}catch(_){}renderModeLogs();renderSelectedMode();}
+ function loadModeStore(){state.modeLogs=[];state.selectedLogId=null;state.zoneVisible=false;state.drawData=null;try{const saved=JSON.parse(localStorage.getItem(modeStoreKey())||'null');if(saved?.version===1&&Array.isArray(saved.logs))state.modeLogs=saved.logs.slice(0,200);}catch(_){}renderModeLogs();clearPlan();setSignal('wait','Pilih mode dan tekan ANALISA untuk memulai.');}
  function activeModeRecord(mode=state.activeMode){return state.modeLogs.find(x=>x.mode===mode&&x.status==='ACTIVE')||null;}
  function latestModeRecord(mode=state.activeMode){return state.modeLogs.find(x=>x.mode===mode)||null;}
  function trendReading(rows){
@@ -340,7 +340,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
  }
  function selectMode(mode){
   if(!['scalping','intraday','swing'].includes(mode))return;
-  state.activeMode=mode;state.selectedLogId=null;state.zoneVisible=false;state.drawData=null;
+  state.activeMode=mode;state.selectedLogId=null;state.zoneVisible=false;state.drawData=null;state.aiResult=null;
   document.querySelectorAll('.mode-btn').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));
   renderModeLogs();clearPlan();setSignal('wait','Mode '+modeConfig(mode).name+' dipilih. Tekan ANALISA '+modeConfig(mode).name+' untuk memulai analisis.');
   $('marketRegime').textContent='Menunggu tombol Analisa';$('chartInfo').textContent='Mode '+modeConfig(mode).name+' dipilih · belum dianalisis.';drawOverlay();
