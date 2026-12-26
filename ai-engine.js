@@ -4,7 +4,7 @@
  */
 (function(){
  'use strict';
- const VERSION=5, HORIZON=3, MIN={m1:240,m5:60,m15:20}, DIM=18, MAX_TRAIN=1400, EPOCHS=7;
+ const VERSION=6, HORIZON=3, MIN={m1:240,m5:60,m15:20,m60:20,m1440:10}, DIM=24, MAX_TRAIN=1400, EPOCHS=7;
  const models=new Map(), results=new Map(), clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
  const tanh=(x,s)=>Math.tanh(x/Math.max(s,1e-9));
  const keyFor=k=>'sfaiv4-hybrid-'+String(k).replace(/[^a-z0-9_-]/gi,'_');
@@ -23,11 +23,11 @@
  function at(cs,time,sec){let lo=0,hi=cs.length-1,out=-1;while(lo<=hi){const m=(lo+hi)>>1;if(cs[m].time+sec<=time){out=m;lo=m+1;}else hi=m-1;}return out;}
  function softmax(z,temp=1){const m=Math.max(...z),e=z.map(v=>Math.exp(clamp((v-m)/temp,-25,25))),s=e.reduce((a,b)=>a+b,0)||1;return e.map(v=>v/s);}
  function predict(w,x,temp){return softmax(w.map(row=>row.reduce((s,v,j)=>s+v*x[j],0)),temp||1);}
- function makeSamples(m1,m5,m15){
-  const a1=indicators(m1),a5=indicators(m5),a15=indicators(m15),out=[];
-  for(let i=55;i<m1.length-HORIZON;i++){if(!(a1.a[i]>0))continue;const j5=at(m5,m1[i].time,300),j15=at(m15,m1[i].time,900);if(j5<20||j15<10)continue;
+ function makeSamples(m1,m5,m15,m60,m1440){
+  const a1=indicators(m1),a5=indicators(m5),a15=indicators(m15),a60=indicators(m60),a1440=indicators(m1440),out=[];
+  for(let i=55;i<m1.length-HORIZON;i++){if(!(a1.a[i]>0))continue;const t=m1[i].time,j5=at(m5,t,300),j15=at(m15,t,900),j60=at(m60,t,3600),j1440=at(m1440,t,86400);if(j5<20||j15<10||j60<10||j1440<5)continue;
    const move=(m1[i+HORIZON].close-m1[i].close)/a1.a[i],y=move>.32?2:move<-.32?0:1;
-   out.push({x:[1,...feat(m1,a1,i),...context(a5,j5),...context(a15,j15),1],y,time:m1[i].time});
+   out.push({x:[1,...feat(m1,a1,i),...context(a5,j5),...context(a15,j15),...context(a60,j60),...context(a1440,j1440),1],y,time:t});
   }return out.slice(-MAX_TRAIN);
  }
  function trainInitial(set){
@@ -45,35 +45,35 @@
  function save(key,m){models.set(key,m);try{localStorage.setItem(keyFor(key),JSON.stringify(m));}catch(_){}}
  function regime(cs,z,i){const a=Math.max(z.a[i]||0,1e-9),trend=Math.abs(((z.e21[i]||z.c[i])-(z.e50[i]||z.c[i]))/a),vol=z.a.slice(Math.max(14,i-50),i+1).filter(x=>x>0).sort((x,y)=>x-y),med=vol.length?vol[Math.floor(vol.length/2)]:a,vr=a/Math.max(med,1e-9);let name=trend>.8?'TRENDING':trend<.22?'RANGING':'TRANSITION';if(vr>2.4)name+=' · HIGH VOL';return {name,trend,volatilityRatio:vr};}
  function analyze(input,key){
-  const m1=(input?.m1||[]).slice(0,-1),m5=(input?.m5||[]).slice(0,-1),m15=(input?.m15||[]).slice(0,-1);
-  if(m1.length<MIN.m1||m5.length<MIN.m5||m15.length<MIN.m15)return {status:'training',reason:'Pemanasan data: perlu minimal 240 candle M1, 60 M5, dan 20 M15.',samples:0};
+  const m1=(input?.m1||[]).slice(0,-1),m5=(input?.m5||[]).slice(0,-1),m15=(input?.m15||[]).slice(0,-1),m60=(input?.m60||[]).slice(0,-1),m1440=(input?.m1440||[]).slice(0,-1);
+  if(m1.length<MIN.m1||m5.length<MIN.m5||m15.length<MIN.m15||m60.length<MIN.m60||m1440.length<MIN.m1440)return {status:'training',reason:'Pemanasan data: perlu minimal 240 candle M1, 60 M5, 20 M15, 20 H1, dan 10 D1.',samples:0};
   const latest=m1[m1.length-1].time,cacheKey=key+'|'+latest;if(results.has(cacheKey))return results.get(cacheKey);
-  const a1=indicators(m1),a5=indicators(m5),a15=indicators(m15),i=m1.length-1,j5=at(m5,m1[i].time,300),j15=at(m15,m1[i].time,900);
-  if(i<55||j5<20||j15<10||!a1.a[i])return {status:'training',reason:'Menunggu indikator dan konteks timeframe terbentuk.',samples:0};
+  const a1=indicators(m1),a5=indicators(m5),a15=indicators(m15),a60=indicators(m60),a1440=indicators(m1440),i=m1.length-1,j5=at(m5,m1[i].time,300),j15=at(m15,m1[i].time,900),j60=at(m60,m1[i].time,3600),j1440=at(m1440,m1[i].time,86400);
+  if(i<55||j5<20||j15<10||j60<10||j1440<5||!a1.a[i])return {status:'training',reason:'Menunggu candle tertutup dan konteks M5/M15/H1/D1 terbentuk.',samples:0};
   let model=load(key);
   if(!model){
-   const samples=makeSamples(m1,m5,m15);model=trainInitial(samples);
+   const samples=makeSamples(m1,m5,m15,m60,m1440);model=trainInitial(samples);
    if(!model)return {status:'training',reason:'Sampel pembelajaran belum cukup; mengumpulkan data.',samples:samples.length};
    model.lastTrainedTime=samples[samples.length-1]?.time||0;model.lastInputTime=latest;save(key,model);
   }else if(latest>(model.lastInputTime||0)){
-   const si=m1.length-HORIZON-1,j5s=at(m5,m1[si]?.time||0,300),j15s=at(m15,m1[si]?.time||0,900);
-   if(si>=55&&j5s>=20&&j15s>=10&&a1.a[si]){
+   const si=m1.length-HORIZON-1,j5s=at(m5,m1[si]?.time||0,300),j15s=at(m15,m1[si]?.time||0,900),j60s=at(m60,m1[si]?.time||0,3600),j1440s=at(m1440,m1[si]?.time||0,86400);
+   if(si>=55&&j5s>=20&&j15s>=10&&j60s>=10&&j1440s>=5&&a1.a[si]){
     const move=(m1[si+HORIZON].close-m1[si].close)/Math.max(a1.a[si],1e-9),y=move>.32?2:move<-.32?0:1;
-    const sample={time:m1[si].time,x:[1,...feat(m1,a1,si),...context(a5,j5s),...context(a15,j15s),1],y};
+    const sample={time:m1[si].time,x:[1,...feat(m1,a1,si),...context(a5,j5s),...context(a15,j15s),...context(a60,j60s),...context(a1440,j1440s),1],y};
     if(sample.time>model.lastTrainedTime)onlineUpdate(model,sample);
    }
   }
-  const x=[1,...feat(m1,a1,i),...context(a5,j5),...context(a15,j15),1],raw=predict(model.w,x,model.temperature);
-  const f=feat(m1,a1,i),c5=context(a5,j5),c15=context(a15,j15),evidence=clamp(.22*f[0]+.18*f[1]+.12*f[2]+.12*f[5]+.10*f[6]+.12*c5[0]+.10*c15[0]+.04*f[7],-1,1);
-  const heuristic=1/(1+Math.exp(-3.1*evidence)),trendScore=clamp(.5+.22*c5[0]+.18*c15[0],.05,.95);
+  const x=[1,...feat(m1,a1,i),...context(a5,j5),...context(a15,j15),...context(a60,j60),...context(a1440,j1440),1],raw=predict(model.w,x,model.temperature);
+  const f=feat(m1,a1,i),c5=context(a5,j5),c15=context(a15,j15),c60=context(a60,j60),c1440=context(a1440,j1440),evidence=clamp(.18*f[0]+.14*f[1]+.10*f[2]+.10*f[5]+.08*f[6]+.04*f[7]+.08*c5[0]+.08*c15[0]+.10*c60[0]+.10*c1440[0],-1,1);
+  const heuristic=1/(1+Math.exp(-3.1*evidence)),trendScore=clamp(.5+.12*c5[0]+.12*c15[0]+.14*c60[0]+.16*c1440[0],.05,.95);
   let buy=.62*raw[2]+.25*heuristic+.13*trendScore,sell=.62*raw[0]+.25*(1-heuristic)+.13*(1-trendScore),wait=.72*raw[1]+.28*(1-Math.min(1,Math.abs(evidence)*1.25));
   const total=buy+sell+wait||1;buy/=total;sell/=total;wait/=total;
   const sorted=[buy,sell,wait].sort((a,b)=>b-a),top=sorted[0],margin=top-sorted[1],candidate=buy>sell?'BUY':'SELL';
-  const rg=regime(m1,a1,i),opposing=(candidate==='BUY'&&c5[0]<-.65&&c15[0]<-.65)||(candidate==='SELL'&&c5[0]>.65&&c15[0]>.65);
+  const rg=regime(m1,a1,i),opposing=(candidate==='BUY'&&((c5[0]<-.65&&c15[0]<-.65)||(c60[0]<-.65&&c1440[0]<-.65)))||(candidate==='SELL'&&((c5[0]>.65&&c15[0]>.65)||(c60[0]>.65&&c1440[0]>.65)));
   const extreme=rg.volatilityRatio>3.4,minimum=rg.name.startsWith('RANGING')?.49:.455;
   const confident=top>=minimum&&margin>=.055&&!opposing&&!extreme&&Math.max(buy,sell)>wait;
   const decision=confident?candidate:'WAIT';
-  const result={status:'ready',decision,candidate,probabilities:{buy,sell,wait},modelProbabilities:{buy:raw[2],sell:raw[0],wait:raw[1]},confidence:top,margin,evidence,m5Bias:c5[0],m15Bias:c15[0],alignment:!opposing,regime:rg.name,volatilityRatio:rg.volatilityRatio,samples:model.samples,updates:model.updates,validationAccuracy:model.validationAccuracy,validationCount:model.validationCount,brier:model.brier,reason:confident?'Gabungan model adaptif, momentum M1, tren M5/M15, dan kondisi volatilitas mendukung '+candidate+'.':extreme?'Volatilitas ekstrem; risiko sinyal terlalu tinggi.':opposing?'Tren M5 dan M15 berlawanan kuat dengan kandidat arah.':'Keunggulan arah belum melewati ambang kualitas; menunggu lebih baik daripada memaksakan entry.',trainedAt:model.lastTrainedTime};model.lastInputTime=latest;save(key,model);results.set(cacheKey,result);if(results.size>8)results.delete(results.keys().next().value);return result;
+  const result={status:'ready',decision,candidate,probabilities:{buy,sell,wait},modelProbabilities:{buy:raw[2],sell:raw[0],wait:raw[1]},confidence:top,margin,evidence,m5Bias:c5[0],m15Bias:c15[0],h1Bias:c60[0],d1Bias:c1440[0],alignment:!opposing,regime:rg.name,volatilityRatio:rg.volatilityRatio,samples:model.samples,updates:model.updates,validationAccuracy:model.validationAccuracy,validationCount:model.validationCount,brier:model.brier,reason:confident?'Gabungan model adaptif, momentum M1, tren M5/M15/H1/D1, dan kondisi volatilitas mendukung '+candidate+'.':extreme?'Volatilitas ekstrem; risiko sinyal terlalu tinggi.':opposing?'Tren M5 dan M15 berlawanan kuat dengan kandidat arah.':'Keunggulan arah belum melewati ambang kualitas; menunggu lebih baik daripada memaksakan entry.',trainedAt:model.lastTrainedTime};model.lastInputTime=latest;save(key,model);results.set(cacheKey,result);if(results.size>8)results.delete(results.keys().next().value);return result;
  }
  window.SmartForexAI={analyze,version:VERSION,minimum:MIN};
 })();
