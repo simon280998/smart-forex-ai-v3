@@ -30,7 +30,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
 </head>
 <body>
 <header>
- <div><div class="brand">◈ SMART FOREX AI V3</div><div class="sub">HYBRID · ON-DEMAND · XAUUSD</div></div>
+ <div><div class="brand">◈ SMART FOREX AI V3</div><div class="sub">ON-DEVICE MACHINE LEARNING · DERIV FEED</div></div>
  <div id="status" class="pill">Belum terhubung</div>
 </header>
 <main>
@@ -83,6 +83,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
 </main>
 <footer>Chart engine: TradingView Lightweight Charts™ · Open-source Apache 2.0 · Data: Deriv public market feed · V3 prototype</footer>
 <script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
+<script src="./ai-engine.js"></script>
 <script>
 (() => {
  const $ = id => document.getElementById(id);
@@ -161,21 +162,23 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   const i=cs.length-1,last=cs[i],v50=e50[i],vR=rs[i];
   state.ema50Series.setData(lineData(e50));
   $('ema50').textContent=fmt(v50);$('rsi').textContent=fmt(vR);
-  const recent=cs.slice(-50);const sup=Math.min(...recent.map(c=>c.low)),res=Math.max(...recent.map(c=>c.high));
-  if(cs.length<60||v50==null||vR==null){setSignal('wait','Data belum cukup untuk dua indikator (minimal 60 candle).');clearPlan();return;}
+  if(cs.length<120||v50==null||vR==null){setSignal('wait','AI lokal membutuhkan minimal 120 candle lengkap untuk belajar.');clearPlan();return;}
   const age=state.lastTickAt?Date.now()-state.lastTickAt:Infinity;
-  if(age>120000){setSignal('wait','Feed tick tidak baru atau market sedang tidak mengirim data. Tunggu pembaruan harga.');clearPlan();return;}
-  let dir='wait',reason='EMA 50 dan RSI belum memberikan konfirmasi searah.';
-  if(last.close>v50&&vR>=52&&vR<=68){dir='buy';reason='BUY: harga berada di atas EMA 50 (tren naik) dan RSI 14 berada pada zona momentum positif 52–68.';}
-  else if(last.close<v50&&vR>=32&&vR<=48){dir='sell';reason='SELL: harga berada di bawah EMA 50 (tren turun) dan RSI 14 berada pada zona momentum negatif 32–48.';}
-  else if(vR>70||vR<30){reason='WAIT: RSI berada di area ekstrem; hindari mengejar harga dan tunggu konfirmasi baru.';}
-  setSignal(dir,reason);if(dir==='wait'){clearPlan();return;}
+  if(age>120000){setSignal('wait','Feed tick tidak baru atau market sedang tidak mengirim data.');clearPlan();return;}
+  if(!window.SmartForexAI){setSignal('wait','Mesin AI lokal belum berhasil dimuat.');clearPlan();return;}
+  const ai=window.SmartForexAI.analyze(cs,state.symbol+'-'+$('timeframe').value);
+  if(ai.status!=='ready'){setSignal('wait',ai.reason);clearPlan();return;}
+  const p=ai.probabilities;
+  const scores='Skor model: BUY '+(p.buy*100).toFixed(1)+'% · SELL '+(p.sell*100).toFixed(1)+'% · WAIT '+(p.wait*100).toFixed(1)+'%.';
+  const dir=ai.decision.toLowerCase();
+  if(dir==='wait'){setSignal('wait',ai.reason+' '+scores+' Sampel belajar: '+ai.samples+'.');clearPlan();return;}
   const entry=last.close,sw=cs.slice(-10);
   const stop=dir==='buy'?Math.min(...sw.map(c=>c.low)):Math.max(...sw.map(c=>c.high));
   const distance=Math.abs(entry-stop);
-  if(!(distance>0&&Number.isFinite(distance))){setSignal('wait','Swing harga belum membentuk jarak Stop Loss yang valid.');clearPlan();return;}
+  if(!(distance>0&&Number.isFinite(distance))){setSignal('wait','AI mendeteksi arah, tetapi swing belum menyediakan Stop Loss valid. Tidak ada rencana entry.');clearPlan();return;}
   const target=dir==='buy'?entry+1.5*distance:entry-1.5*distance;
   $('entry').textContent=fmt(entry);$('sl').textContent=fmt(stop);$('tp').textContent=fmt(target);$('riskDistance').textContent=fmt(distance);
+  setSignal(dir,ai.reason+' '+scores+' Sampel belajar: '+ai.samples+'. Skor model belum dikalibrasi dan bukan peluang profit terjamin.');
  }
  
 function drawAutoAnalysis(){
