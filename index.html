@@ -341,7 +341,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
  }
  function selectMode(mode){
   if(!['scalping','intraday','swing'].includes(mode))return;
-  state.activeMode=mode;state.selectedLogId=null;state.zoneVisible=false;state.drawData=null;state.aiResult=null;
+  state.activeMode=mode;state.selectedLogId=null;state.zoneVisible=false;state.drawData=null;state.aiResult=null;$('analyzeBtn').textContent='ANALISA '+modeConfig(mode).name;
   document.querySelectorAll('.mode-btn').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));
   renderModeLogs();clearPlan();setSignal('wait','Mode '+modeConfig(mode).name+' dipilih. Tekan ANALISA '+modeConfig(mode).name+' untuk memulai analisis.');
   $('marketRegime').textContent='Menunggu tombol Analisa';$('chartInfo').textContent='Mode '+modeConfig(mode).name+' dipilih · belum dianalisis.';drawOverlay();
