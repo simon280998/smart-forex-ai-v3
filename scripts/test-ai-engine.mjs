@@ -1,0 +1,18 @@
+import { readFile } from 'node:fs/promises';
+import vm from 'node:vm';
+const source=await readFile('ai-engine.js','utf8');
+const store=new Map();
+const context={window:{},localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v))},Map,Math,Number,Array,JSON,String,Object};
+vm.runInNewContext(source,context);
+const make=(n,sec,start=1700000000)=>{const out=[];let p=2000;for(let i=0;i<n;i++){const o=p;p+=.08+Math.sin(i/11)*.025;out.push({time:start+i*sec,open:o,high:p+.12,low:o-.12,close:p});}return out;};
+const data={m1:make(320,60),m5:make(120,300),m15:make(120,900)};
+const result=context.window.SmartForexAI.analyzeScalping(data,'AI-TEST');
+if(result.status!=='ready')throw new Error('Scalping inference did not initialize: '+result.reason);
+for(const v of Object.values(result.probabilities))if(!Number.isFinite(v))throw new Error('Non-finite probability score');
+const clean=context.window.SmartForexAI.analyzeScalping({...data,m1:[...data.m1,{time:999,open:10,high:1,low:20,close:15}]},'AI-TEST-INVALID');
+if(clean.status!=='ready')throw new Error('Invalid candle filtering caused failure');
+for(let i=0;i<12;i++)context.window.SmartForexAI.recordOutcome('AI-TEST','scalping','loss');
+const stats=context.window.SmartForexAI.getOutcomeStats('AI-TEST','scalping');
+const adapted=context.window.SmartForexAI.analyzeScalping(data,'AI-TEST');
+if(stats.count!==12||stats.winRate!==0||adapted.adaptiveThreshold<=.61)throw new Error('Outcome learning threshold did not adapt');
+console.log('AI engine tests passed: validated candles, finite scores, and 12-outcome adaptive threshold.');
