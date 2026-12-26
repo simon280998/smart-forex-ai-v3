@@ -42,6 +42,9 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
+      - name: Configure native in-app APK updater
+        run: node scripts/configure-android-updater.mjs
+
       - name: Set Android version
         run: |
           sed -i "s/versionCode 1/versionCode $GITHUB_RUN_NUMBER/" android/app/build.gradle
