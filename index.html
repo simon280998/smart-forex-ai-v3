@@ -24,6 +24,7 @@ input{width:100%;min-width:0}select{max-width:100%}button{cursor:pointer;font-we
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.metric{background:#142135;border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0}.metric b{display:block;font-size:16px;margin-top:4px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.metric span{color:var(--muted);font-size:11px}
 table{width:100%;border-collapse:collapse;font-size:12px}td{padding:8px 4px;border-bottom:1px solid var(--line)}td:last-child{text-align:right;font-variant-numeric:tabular-nums}
 details summary{cursor:pointer;font-weight:700;padding:3px 0 10px} .notice{border-left:3px solid var(--amber);padding:8px 10px;background:#2a2419;color:#e8d6b1;border-radius:5px;font-size:11px;line-height:1.5}
+.mode-selector{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}.mode-btn{min-width:0;padding:11px 6px;font-size:12px;letter-spacing:.4px;border-width:1px;background:#142135}.mode-btn.active{box-shadow:inset 0 0 0 1px currentColor,0 0 16px #0003}.mode-scalping{--mode-color:#55b9ff;color:#55b9ff;border-color:#28628a}.mode-intraday{--mode-color:#b58cff;color:#c4a4ff;border-color:#654b91}.mode-swing{--mode-color:#ffc15c;color:#ffc15c;border-color:#8b672e}.analysis-log-panel{margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:11px;background:#0e1928}.analysis-log-list{display:grid;gap:7px;max-height:260px;overflow:auto}.analysis-log{width:100%;text-align:left;display:grid;gap:5px;padding:9px 10px;background:#142135;border:1px solid var(--line);border-left:4px solid var(--mode-color);border-radius:9px;min-height:0}.analysis-log.mode-scalping{--mode-color:#55b9ff}.analysis-log.mode-intraday{--mode-color:#b58cff}.analysis-log.mode-swing{--mode-color:#ffc15c}.analysis-log.selected{background:#1c2c42;box-shadow:inset 0 0 0 1px var(--mode-color)}.log-top,.log-levels{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.log-title{font-size:11px;font-weight:800;color:var(--mode-color)}.log-status{font-size:10px;color:var(--muted)}.log-reason{font-size:11px;line-height:1.4;color:#d3deeb}.log-levels{font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums}.empty-log{padding:12px;text-align:center;color:var(--muted);font-size:11px}
 footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px}
 @media(min-width:760px){main{grid-template-columns:1.35fr .85fr;align-items:start}.wide{grid-column:1/-1}#chart{height:430px}.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 </style>
@@ -43,13 +44,15 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
    
    <div class="field"><label>Cari market</label><input id="marketSearch" type="search" placeholder="Cari EURUSD, Gold, Bitcoin…" autocomplete="off"></div>
    <div class="field"><label>Semua market Deriv</label><select id="symbol"><option value="">Hubungkan untuk memuat market…</option></select><div class="small" id="marketCount">Market belum dimuat</div></div>
-   <div class="field"><label>Timeframe</label><select id="timeframe"><option value="60" selected>M1</option><option value="300">M5</option><option value="900">M15</option><option value="3600">H1</option><option value="86400">D1</option></select></div>
+   <div class="field"><label>Timeframe grafik</label><div class="metric" style="padding:9px 10px"><b style="margin:0">M1 · Grafik utama</b><span>Analisis intraday & swing tetap memakai data timeframe lebih tinggi</span></div><select id="timeframe" style="display:none" aria-hidden="true"><option value="60" selected>M1</option><option value="300">M5</option><option value="900">M15</option><option value="3600">H1</option><option value="86400">D1</option></select></div>
   </div>
   <div class="small" style="margin-top:7px">Daftar market dimuat langsung dari seluruh simbol aktif Deriv: forex, komoditas, indeks saham, kripto, dan indeks sintetis/derived jika tersedia. Ketersediaan mengikuti feed Deriv, bukan seluruh katalog broker MT5.</div>
-  <div class="chart-head" style="margin-top:14px"><b>Grafik candlestick</b><div class="row"><button id="analyzeBtn" class="primary">ANALISA</button><span class="small" id="chartInfo">Menunggu feed</span></div></div>
+  <div class="mode-selector" id="modeSelector" aria-label="Pilih gaya trading"><button type="button" class="mode-btn mode-scalping active" data-mode="scalping">SCALPING</button><button type="button" class="mode-btn mode-intraday" data-mode="intraday">INTRADAY</button><button type="button" class="mode-btn mode-swing" data-mode="swing">SWING</button></div>
+  <div class="chart-head" style="margin-top:10px"><b>Grafik candlestick · M1</b><div class="row"><button id="analyzeBtn" class="primary">ANALISA SCALPING</button><span class="small" id="chartInfo">Menunggu feed</span></div></div>
   <div id="chartWrap" style="position:relative;width:100%"><div id="chart"></div><canvas id="drawLayer" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3"></canvas></div>
   <div class="chart-controls"><button id="autoScrollBtn" class="secondary" aria-pressed="false">Auto gulir ke candle terakhir</button></div>
-  <div class="small" style="margin-top:7px">Visualisasi grafik hanya menampilkan Entry, Stop Loss (SL), dan Take Profit (TP).</div>
+  <section class="analysis-log-panel" aria-label="Log analisis"><div class="row between"><b>LOG ANALISIS TEKNIKAL</b><span class="small" id="logCount">0 analisis</span></div><div class="small" style="margin:5px 0 9px">Tekan log untuk menampilkan kembali zona Entry, SL, dan TP pada grafik M1.</div><div id="analysisLogList" class="analysis-log-list"><div class="empty-log">Belum ada log. Hubungkan market untuk memulai.</div></div></section>
+  <div class="small" style="margin-top:7px">Grafik selalu menampilkan candle M1. Zona setiap mode dipertahankan sampai TP atau SL tersentuh.</div>
  </section>
 
  <section class="panel">
@@ -101,7 +104,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
 <script>
 (() => {
  const $ = id => document.getElementById(id);
- const state = {ws:null, connected:false, symbol:'', marketSymbols:[], candles:[], mtfCandles:{60:[],300:[],900:[],3600:[],86400:[]}, historyReqs:{}, historyQueue:[], historyActive:null, historySeq:2000, historyTargets:{60:3000,300:2000,900:1000,3600:500,86400:365}, lastCacheSaveBars:0, lastTickAt:0, lastPrice:null, timer:null, chart:null, candleSeries:null, ema50Series:null, bbUpperSeries:null, bbMiddleSeries:null, bbLowerSeries:null, reconnecting:false, drawData:null, autoScroll:false, lastForwardSignalTime:0};
+ const state = {ws:null, connected:false, symbol:'', marketSymbols:[], candles:[], mtfCandles:{60:[],300:[],900:[],3600:[],86400:[]}, historyReqs:{}, historyQueue:[], historyActive:null, historySeq:2000, historyTargets:{60:3000,300:2000,900:1000,3600:500,86400:365}, lastCacheSaveBars:0, lastTickAt:0, lastPrice:null, timer:null, chart:null, candleSeries:null, ema50Series:null, bbUpperSeries:null, bbMiddleSeries:null, bbLowerSeries:null, reconnecting:false, drawData:null, autoScroll:false, lastForwardSignalTime:0, activeMode:'scalping', selectedLogId:null, modeLogs:[], aiResult:null};
  const fmt = n => Number.isFinite(n) ? n.toFixed(2) : '—';
  const timeFmt = t => new Date(t*1000).toLocaleString('id-ID',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'short'});
  function status(text,kind=''){ $('status').textContent=text; $('status').className='pill '+kind; }
@@ -177,9 +180,9 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
  function selectSymbol(){
   const sym=$('symbol').value;if(!sym||!state.connected)return;
   if(state.symbol)send({forget_all:'ticks'});
-  state.symbol=sym;state.lastForwardSignalTime=0;renderForward();clearPlan();state.mtfCandles={60:[],300:[],900:[],3600:[],86400:[]};state.candles=state.mtfCandles[Number($('timeframe').value)]||[];state.historyReqs={};state.lastTickAt=0;state.lastPrice=null;state.lastCacheSaveBars=0;
+  state.symbol=sym;state.lastForwardSignalTime=0;renderForward();clearPlan();state.modeLogs=[];state.selectedLogId=null;state.aiResult=null;state.mtfCandles={60:[],300:[],900:[],3600:[],86400:[]};state.candles=state.mtfCandles[Number($('timeframe').value)]||[];state.historyReqs={};state.lastTickAt=0;state.lastPrice=null;state.lastCacheSaveBars=0;
   state.candleSeries.setData([]);state.ema50Series.setData([]);state.bbUpperSeries.setData([]);state.bbMiddleSeries.setData([]);state.bbLowerSeries.setData([]);state.drawData=null;drawOverlay();
-  state.historyQueue=[60,300,900,3600,86400];state.historyReqs={};state.historyActive=null;restoreHistoryCache();requestNextHistory();
+  state.historyQueue=[60,300,900,3600,86400];state.historyReqs={};state.historyActive=null;restoreHistoryCache();loadModeStore();requestNextHistory();
   
   send({ticks:sym,subscribe:1});
   $('chartInfo').textContent='Memuat candle '+$('timeframe').selectedOptions[0].text+'…';
@@ -205,13 +208,13 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   if(gran===Number($('timeframe').value)){state.candleSeries.setData(state.candles);}
   if(state.mtfCandles[gran].length<target&&rows.length&&newCount>0&&Number.isFinite(oldest)&&oldest<oldestBefore){requestNextHistory(gran,String(oldest-1),target-state.mtfCandles[gran].length);}
   else requestNextHistory();
-  persistHistoryCache();if(state.autoScroll)centerLastCandle();renderAnalysis();
+  persistHistoryCache();if(state.autoScroll)centerLastCandle();renderAnalysis();const selected=state.modeLogs.find(x=>x.id===state.selectedLogId);renderSelectedMode(selected||activeModeRecord()||latestModeRecord(),!!selected);
  }
  function onTick(tick){
   const epoch=Number(tick.epoch),price=Number(tick.quote);if(!Number.isFinite(epoch)||!Number.isFinite(price))return;
-  state.lastTickAt=Date.now();state.lastPrice=price;
+  state.lastTickAt=Date.now();state.lastPrice=price;updateActiveModeZones(price);
   $('price').textContent=price.toFixed(2);$('priceMeta').textContent='Deriv · '+state.symbol+' · '+timeFmt(epoch);
-  let selectedNewBar=false,m1NewBar=false;[60,300,900,3600,86400].forEach(sec=>{const rows=state.mtfCandles[sec],bucket=Math.floor(epoch/sec)*sec;let last=rows[rows.length-1];const isNew=!last||bucket>last.time;if(isNew){last={time:bucket,open:price,high:price,low:price,close:price};rows.push(last);}else if(bucket===last.time){last.high=Math.max(last.high,price);last.low=Math.min(last.low,price);last.close=price;}const maxBars=state.historyTargets[sec]+100;if(rows.length>maxBars)rows.splice(0,rows.length-maxBars);if(sec===60&&isNew)m1NewBar=true;if(sec===Number($('timeframe').value)){state.candles=rows;state.candleSeries.update(last);selectedNewBar=isNew;}});if(m1NewBar&&state.mtfCandles[60].length>1){settleForwardTrade(state.mtfCandles[60][state.mtfCandles[60].length-2]);if(++state.lastCacheSaveBars>=10){persistHistoryCache();state.lastCacheSaveBars=0;}}
+  let selectedNewBar=false,m1NewBar=false;[60,300,900,3600,86400].forEach(sec=>{const rows=state.mtfCandles[sec],bucket=Math.floor(epoch/sec)*sec;let last=rows[rows.length-1];const isNew=!last||bucket>last.time;if(isNew){last={time:bucket,open:price,high:price,low:price,close:price};rows.push(last);}else if(bucket===last.time){last.high=Math.max(last.high,price);last.low=Math.min(last.low,price);last.close=price;}const maxBars=state.historyTargets[sec]+100;if(rows.length>maxBars)rows.splice(0,rows.length-maxBars);if(sec===60&&isNew)m1NewBar=true;if(sec===Number($('timeframe').value)){state.candles=rows;state.candleSeries.update(last);selectedNewBar=isNew;}});if(m1NewBar&&state.mtfCandles[60].length>1){settleForwardTrade(state.mtfCandles[60][state.mtfCandles[60].length-2]);if(++state.lastCacheSaveBars>=10){persistHistoryCache();state.lastCacheSaveBars=0;}renderAnalysis();evaluateAllModes();}
   
   if(selectedNewBar&&state.autoScroll)centerLastCandle();renderAnalysis();drawOverlay();updateFeedAge();
  }
@@ -221,51 +224,144 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
  function lineData(vals){return vals.map((v,i)=>v==null?null:{time:state.candles[i].time,value:v}).filter(Boolean);}
  function bollinger(values,period=20,multiplier=2){const mid=Array(values.length).fill(null),upper=Array(values.length).fill(null),lower=Array(values.length).fill(null);for(let i=period-1;i<values.length;i++){const slice=values.slice(i-period+1,i+1),mean=slice.reduce((a,b)=>a+b,0)/period,variance=slice.reduce((a,b)=>a+(b-mean)**2,0)/period,sd=Math.sqrt(variance);mid[i]=mean;upper[i]=mean+multiplier*sd;lower[i]=mean-multiplier*sd;}return {mid,upper,lower};}
  function renderAnalysis(){
-  const cs=state.candles;if(!cs.length)return;
-  const closes=cs.map(c=>c.close),e50=ema(closes,50),rs=rsi(closes),bb=bollinger(closes,20,2);
-  const i=cs.length-1,last=cs[i],v50=e50[i],vR=rs[i];
+  const cs=state.mtfCandles[60]||[];if(!cs.length)return;
+  state.candles=cs;
+  const closes=cs.map(c=>c.close),e50=ema(closes,50),rs=rsi(closes),bb=bollinger(closes,20,2),i=cs.length-1;
   state.ema50Series.setData(lineData(e50));
   state.bbUpperSeries.setData(lineData(bb.upper));state.bbMiddleSeries.setData(lineData(bb.mid));state.bbLowerSeries.setData(lineData(bb.lower));
-  $('ema50').textContent=fmt(v50);$('rsi').textContent=fmt(vR);$('bbUpper').textContent=fmt(bb.upper[i]);$('bbMiddle').textContent=fmt(bb.mid[i]);$('bbLower').textContent=fmt(bb.lower[i]);
-  if(state.mtfCandles[60].length<240||state.mtfCandles[300].length<60||state.mtfCandles[900].length<20||state.mtfCandles[3600].length<20||state.mtfCandles[86400].length<10||v50==null||vR==null){setSignal('wait','AI adaptif membutuhkan minimal 240 candle M1, 60 M5, 20 M15, 20 H1, dan 10 D1.');clearPlan();$('mtfM1').textContent=state.mtfCandles[60].length+'/240';$('mtfM5').textContent=state.mtfCandles[300].length+'/60';$('mtfM15').textContent=state.mtfCandles[900].length+'/20';$('mtfH1').textContent=state.mtfCandles[3600].length+'/20';$('mtfD1').textContent=state.mtfCandles[86400].length+'/10';$('marketRegime').textContent='Belum cukup';return;}
-  const age=state.lastTickAt?Date.now()-state.lastTickAt:Infinity;
-  if(age>120000){setSignal('wait','Feed tick tidak baru atau market sedang tidak mengirim data.');clearPlan();return;}
-  if(!window.SmartForexAI){setSignal('wait','Mesin AI lokal belum berhasil dimuat.');clearPlan();return;}
-  const ai=window.SmartForexAI.analyze({m1:state.mtfCandles[60],m5:state.mtfCandles[300],m15:state.mtfCandles[900],m60:state.mtfCandles[3600],m1440:state.mtfCandles[86400]},state.symbol);
-  if(ai.status!=='ready'){setSignal('wait',ai.reason);clearPlan();return;}
-  const p=ai.probabilities;$('mtfM1').textContent='Aktif · '+state.mtfCandles[60].length;$('mtfM5').textContent=ai.m5Bias>0?'Bullish':ai.m5Bias<0?'Bearish':'Netral';$('mtfM15').textContent=ai.m15Bias>0?'Bullish':ai.m15Bias<0?'Bearish':'Netral';$('mtfH1').textContent=ai.h1Bias>0?'Bullish':ai.h1Bias<0?'Bearish':'Netral';$('mtfD1').textContent=ai.d1Bias>0?'Bullish':ai.d1Bias<0?'Bearish':'Netral';$('marketRegime').textContent=ai.regime||'—';
-  const scores='Ensemble: BUY '+(p.buy*100).toFixed(1)+'% · SELL '+(p.sell*100).toFixed(1)+'% · WAIT '+(p.wait*100).toFixed(1)+'%. Model: '+(ai.validationAccuracy==null?'validasi belum tersedia':(ai.validationAccuracy*100).toFixed(1)+'% akurasi klasifikasi holdout ('+ai.validationCount+' sampel)')+'. Regime: '+ai.regime+'. Update online: '+(ai.updates||0)+'. News context: '+(window.SFNewsIntel?window.SFNewsIntel.getStatus().risk:'UNKNOWN')+'.';
-  const dir=ai.decision.toLowerCase();
-  if(dir==='wait'){setSignal('wait',ai.reason+' '+scores+' Sampel belajar: '+ai.samples+'.');clearPlan();return;}
-  const closedM1=state.mtfCandles[60].slice(0,-1);const lastM1=closedM1[closedM1.length-1];if(!lastM1){setSignal('wait','Menunggu candle M1 selesai.');clearPlan();return;}const entry=lastM1.close,sw=closedM1.slice(-10);
-  const m1Atr=atr(closedM1).slice(-1)[0]||0;if(m1Atr>0&&state.lastPrice!=null&&Math.abs(state.lastPrice-entry)>m1Atr*.35){setSignal('wait','Harga sudah bergerak terlalu jauh dari entry referensi. Jangan mengejar harga; tunggu setup baru.');clearPlan();return;}const buffer=m1Atr*.15;const stop=dir==='buy'?Math.min(...sw.map(c=>c.low))-buffer:Math.max(...sw.map(c=>c.high))+buffer;
-  const distance=Math.abs(entry-stop);
-  if(!(distance>0&&Number.isFinite(distance))){setSignal('wait','AI mendeteksi arah, tetapi swing belum menyediakan Stop Loss valid. Tidak ada rencana entry.');clearPlan();return;}
-  const target=dir==='buy'?entry+1.5*distance:entry-1.5*distance;
-  $('entry').textContent=fmt(entry);$('sl').textContent=fmt(stop);$('tp').textContent=fmt(target);$('riskDistance').textContent=fmt(distance);recordForwardSignal({time:lastM1.time,side:dir,entry,sl:stop,tp:target});
-  setSignal(dir,ai.reason+' '+scores+' Sampel belajar: '+ai.samples+'. Persentase adalah skor konsensus arah, bukan probabilitas profit.');
+  $('ema50').textContent=fmt(e50[i]);$('rsi').textContent=fmt(rs[i]);$('bbUpper').textContent=fmt(bb.upper[i]);$('bbMiddle').textContent=fmt(bb.mid[i]);$('bbLower').textContent=fmt(bb.lower[i]);
+  const counts={60:240,300:60,900:20,3600:20,86400:10};
+  [60,300,900,3600,86400].forEach(sec=>{const id=sec===60?'mtfM1':sec===300?'mtfM5':sec===900?'mtfM15':sec===3600?'mtfH1':'mtfD1';$(id).textContent=state.mtfCandles[sec].length+'/'+counts[sec];});
+  if(!window.SmartForexAI){state.aiResult=null;$('marketRegime').textContent='AI belum siap';return;}
+  state.aiResult=window.SmartForexAI.analyze({m1:state.mtfCandles[60],m5:state.mtfCandles[300],m15:state.mtfCandles[900],m60:state.mtfCandles[3600],m1440:state.mtfCandles[86400]},state.symbol);
+  const ai=state.aiResult;
+  if(ai.status==='ready'){
+   const p=ai.probabilities;
+   $('mtfM1').textContent='Aktif · '+state.mtfCandles[60].length;
+   $('mtfM5').textContent=ai.m5Bias>0?'Bullish':ai.m5Bias<0?'Bearish':'Netral';
+   $('mtfM15').textContent=ai.m15Bias>0?'Bullish':ai.m15Bias<0?'Bearish':'Netral';
+   $('mtfH1').textContent=ai.h1Bias>0?'Bullish':ai.h1Bias<0?'Bearish':'Netral';
+   $('mtfD1').textContent=ai.d1Bias>0?'Bullish':ai.d1Bias<0?'Bearish':'Netral';
+   $('marketRegime').textContent=ai.regime||'—';
+   $('signalReason').textContent='AI ensemble M1: BUY '+(p.buy*100).toFixed(1)+'% · SELL '+(p.sell*100).toFixed(1)+'% · WAIT '+(p.wait*100).toFixed(1)+'%. '+ai.reason;
+  }else{
+   $('marketRegime').textContent='Pemanasan AI';
+   $('signalReason').textContent=ai.reason||'Mengumpulkan data untuk AI.';
+  }
+  if(state.lastTickAt&&Date.now()-state.lastTickAt>120000){setSignal('wait','Feed harga tidak baru. Menunggu tick terbaru.');}
+  else if(!activeModeRecord())setSignal('wait','Pilih mode Scalping, Intraday, atau Swing lalu tekan ANALISA.');
  }
- 
-function drawAutoAnalysis(){
- const cs=state.candles;
- const signal=$('signalText').textContent;
- const dir=signal==='BUY'?'buy':signal==='SELL'?'sell':'wait';
- const entry=Number($('entry').textContent),sl=Number($('sl').textContent),tp=Number($('tp').textContent);
- const valid=dir!=='wait'&&Number.isFinite(entry)&&Number.isFinite(sl)&&Number.isFinite(tp);
- state.drawData=valid?{entry,sl,tp,dir,from:cs[Math.max(0,cs.length-80)]?.time}:null;
- drawOverlay();
- $('chartInfo').textContent=valid?'Level Entry · SL · TP ditampilkan':'Belum ada level Entry, SL, dan TP yang valid';
-}
+ function modeConfig(mode){
+  return mode==='intraday'?{name:'INTRADAY',base:900,confirm:3600,baseName:'M15',confirmName:'H1',lookback:20,rr:2.0,atrStop:1.6,minBase:60,minConfirm:30}:
+   mode==='swing'?{name:'SWING',base:3600,confirm:86400,baseName:'H1',confirmName:'D1',lookback:30,rr:2.5,atrStop:2.0,minBase:70,minConfirm:30}:
+   {name:'SCALPING',base:60,confirm:300,baseName:'M1',confirmName:'M5',lookback:12,rr:1.5,atrStop:1.25,minBase:60,minConfirm:30};
+ }
+ function modeStoreKey(){return 'sfa-mode-zones-v1-'+String(state.symbol||'unknown').replace(/[^a-z0-9_-]/gi,'_');}
+ function persistModeStore(){if(!state.symbol)return;try{localStorage.setItem(modeStoreKey(),JSON.stringify({version:1,logs:state.modeLogs.slice(0,80)}));}catch(error){console.warn('Log analisis tidak dapat disimpan:',error&&error.message);}}
+ function loadModeStore(){state.modeLogs=[];state.selectedLogId=null;try{const saved=JSON.parse(localStorage.getItem(modeStoreKey())||'null');if(saved?.version===1&&Array.isArray(saved.logs))state.modeLogs=saved.logs.slice(0,80);}catch(_){}renderModeLogs();renderSelectedMode();}
+ function activeModeRecord(mode=state.activeMode){return state.modeLogs.find(x=>x.mode===mode&&x.status==='ACTIVE')||null;}
+ function latestModeRecord(mode=state.activeMode){return state.modeLogs.find(x=>x.mode===mode)||null;}
+ function trendReading(rows){
+  const cs=(rows||[]).slice(0,-1);if(cs.length<55)return null;
+  const closes=cs.map(c=>c.close),e20=ema(closes,20),e50=ema(closes,50),rr=rsi(closes),aa=atr(cs),i=cs.length-1;
+  const av=aa[i],fast=e20[i],slow=e50[i],momentum=rr[i],price=closes[i];
+  if(![av,fast,slow,momentum,price].every(Number.isFinite)||av<=0)return null;
+  const slope=Math.tanh((fast-slow)/(av*1.4)),mom=Math.max(-1,Math.min(1,(momentum-50)/18)),position=Math.tanh((price-fast)/(av*1.5));
+  return {score:.48*slope+.32*mom+.20*position,ema20:fast,ema50:slow,rsi:momentum,atr:av,close:price,trend:fast>slow?'bullish':fast<slow?'bearish':'flat',last:cs[cs.length-1],rows:cs};
+ }
+ function makeModeSetup(mode){
+  const cfg=modeConfig(mode),base=trendReading(state.mtfCandles[cfg.base]),confirm=trendReading(state.mtfCandles[cfg.confirm]);
+  if(!base||!confirm)return {wait:true,reason:'Data belum cukup untuk '+cfg.name+'. Dibutuhkan minimal '+cfg.minBase+' candle '+cfg.baseName+' dan '+cfg.minConfirm+' candle '+cfg.confirmName+' yang sudah tertutup.'};
+  const ai=state.aiResult,aiScore=ai?.status==='ready'?(ai.probabilities.buy-ai.probabilities.sell):0;
+  const aiWeight=mode==='scalping'?.16:.08;
+  const score=base.score*.62+confirm.score*.30+Math.max(-1,Math.min(1,aiScore))*aiWeight;
+  const side=score>.19?'buy':score<-.19?'sell':'wait';
+  const conflict=(base.score>.22&&confirm.score<-.28)||(base.score<-.22&&confirm.score>.28);
+  const summary='Struktur '+cfg.baseName+' '+base.trend+' (EMA20 '+fmt(base.ema20)+' / EMA50 '+fmt(base.ema50)+'), RSI '+fmt(base.rsi)+'. Konfirmasi '+cfg.confirmName+' '+confirm.trend+' (EMA20 '+fmt(confirm.ema20)+' / EMA50 '+fmt(confirm.ema50)+'). Skor gabungan '+(score*100).toFixed(1)+'; AI ensemble M1 '+(ai?.status==='ready'?(aiScore*100).toFixed(1):'belum siap')+'.';
+  if(side==='wait'||conflict)return {wait:true,reason:(conflict?'Timeframe utama dan konfirmasi berlawanan. ':'Arah belum cukup kuat untuk entry. ')+summary};
+  const recent=base.rows.slice(-cfg.lookback),buffer=base.atr*.15;
+  let sl=side==='buy'?Math.min(...recent.map(c=>c.low))-buffer:Math.max(...recent.map(c=>c.high))+buffer;
+  let risk=Math.abs(base.close-sl);
+  if(!(risk>base.atr*.25&&risk<base.atr*6)){sl=side==='buy'?base.close-base.atr*cfg.atrStop:base.close+base.atr*cfg.atrStop;risk=Math.abs(base.close-sl);}
+  if(!(risk>0&&Number.isFinite(risk)))return {wait:true,reason:'Stop Loss teknikal tidak valid. '+summary};
+  const tp=side==='buy'?base.close+risk*cfg.rr:base.close-risk*cfg.rr;
+  return {wait:false,mode,side,entry:base.close,sl,tp,risk,baseTime:base.last.time,baseName:cfg.baseName,confirmName:cfg.confirmName,rr:cfg.rr,reason:summary+' Zona dibuat dari candle tertutup; rasio risiko/imbalan 1:'+cfg.rr.toFixed(1)+'.'};
+ }
+ function renderModeLogs(){
+  const list=$('analysisLogList');if(!list)return;list.replaceChildren();
+  $('logCount').textContent=state.modeLogs.length+' analisis';
+  if(!state.modeLogs.length){const empty=document.createElement('div');empty.className='empty-log';empty.textContent='Belum ada log. Tekan ANALISA untuk membuat analisis pertama.';list.appendChild(empty);return;}
+  state.modeLogs.slice(0,40).forEach(item=>{
+   const btn=document.createElement('button');btn.type='button';btn.className='analysis-log mode-'+item.mode+(state.selectedLogId===item.id?' selected':'');btn.setAttribute('data-log-id',item.id);
+   const top=document.createElement('div');top.className='log-top';
+   const title=document.createElement('span');title.className='log-title';title.textContent=item.mode.toUpperCase()+' · '+item.side.toUpperCase();
+   const status=document.createElement('span');status.className='log-status';status.textContent=item.status==='ACTIVE'?'ZONA AKTIF':item.status==='TP'?'TP TERCAPAI':item.status==='SL'?'SL TERCAPAI':'WAIT';
+   top.append(title,status);
+   const reason=document.createElement('div');reason.className='log-reason';reason.textContent=item.reason;
+   const levels=document.createElement('div');levels.className='log-levels';levels.textContent='Entry '+fmt(item.entry)+' · SL '+fmt(item.sl)+' · TP '+fmt(item.tp)+' · '+timeFmt(item.createdAt/1000);
+   btn.append(top,reason,levels);btn.onclick=()=>selectModeLog(item.id);list.appendChild(btn);
+  });
+ }
+ function selectModeLog(id){
+  const item=state.modeLogs.find(x=>x.id===id);if(!item)return;
+  state.activeMode=item.mode;state.selectedLogId=id;
+  document.querySelectorAll('.mode-btn').forEach(b=>b.classList.toggle('active',b.dataset.mode===item.mode));
+  renderModeLogs();renderSelectedMode(item,true);
+ }
+ function renderSelectedMode(item,showZone=false){
+  item=item||activeModeRecord()||latestModeRecord();
+  const cfg=modeConfig(state.activeMode);
+  $('analyzeBtn').textContent='ANALISA '+cfg.name;
+  if(!item){setSignal('wait','Belum ada zona '+cfg.name+'. Tekan ANALISA untuk mencari setup.');clearPlan();return;}
+  const isActive=item.status==='ACTIVE';
+  $('signal').className='signal '+(isActive?item.side:'wait');
+  $('signalText').textContent=isActive?item.side.toUpperCase():item.status==='TP'?'TP TERCAPAI':item.status==='SL'?'SL TERCAPAI':'WAIT';
+  $('signalReason').textContent=item.reason+(isActive?' Zona dipertahankan sampai TP atau SL tersentuh.':' Zona telah selesai pada '+(item.finishedAt?timeFmt(item.finishedAt/1000):'waktu tercatat')+'.');
+  $('entry').textContent=fmt(item.entry);$('sl').textContent=fmt(item.sl);$('tp').textContent=fmt(item.tp);$('riskDistance').textContent=fmt(Math.abs(item.entry-item.sl));
+  if(isActive||showZone){state.drawData={entry:item.entry,sl:item.sl,tp:item.tp,dir:item.side,mode:item.mode,from:item.chartFrom||state.mtfCandles[60][Math.max(0,state.mtfCandles[60].length-80)]?.time};drawOverlay();}
+  else{state.drawData=null;drawOverlay();}
+ }
+ function selectMode(mode){
+  if(!['scalping','intraday','swing'].includes(mode))return;
+  state.activeMode=mode;state.selectedLogId=null;
+  document.querySelectorAll('.mode-btn').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));
+  renderModeLogs();renderSelectedMode();
+ }
+ function recordModeSetup(mode,setup,manual=false){
+  if(activeModeRecord(mode))return;
+  const cfg=modeConfig(mode),latest=latestModeRecord(mode);
+  if(!setup||setup.wait){
+   if(manual){const id=mode+'-'+Date.now();state.modeLogs.unshift({id,mode,side:'wait',entry:null,sl:null,tp:null,status:'WAIT',createdAt:Date.now(),reason:setup?.reason||'Data belum cukup.',baseName:cfg.baseName});state.modeLogs=state.modeLogs.slice(0,80);persistModeStore();renderModeLogs();renderSelectedMode(state.modeLogs[0]);}
+   return;
+  }
+  if(latest&&latest.baseTime===setup.baseTime)return;
+  const id=mode+'-'+setup.baseTime;
+  const record={id,mode,side:setup.side,entry:setup.entry,sl:setup.sl,tp:setup.tp,risk:setup.risk,baseTime:setup.baseTime,chartFrom:state.mtfCandles[60][Math.max(0,state.mtfCandles[60].length-80)]?.time,status:'ACTIVE',createdAt:Date.now(),reason:setup.reason,baseName:setup.baseName,confirmName:setup.confirmName,rr:setup.rr};
+  state.modeLogs.unshift(record);state.modeLogs=state.modeLogs.slice(0,80);persistModeStore();
+  if(mode==='scalping')recordForwardSignal({time:Math.floor(record.createdAt/1000),side:record.side,entry:record.entry,sl:record.sl,tp:record.tp});
+  renderModeLogs();if(mode===state.activeMode)renderSelectedMode(record);
+ }
+ function evaluateAllModes(){['scalping','intraday','swing'].forEach(mode=>{if(!activeModeRecord(mode)){const setup=makeModeSetup(mode);recordModeSetup(mode,setup,false);}});}
+ function updateActiveModeZones(price){
+  if(!Number.isFinite(price))return;let changed=false;
+  state.modeLogs.forEach(item=>{if(item.status!=='ACTIVE')return;const hitSl=item.side==='buy'?price<=item.sl:price>=item.sl,hitTp=item.side==='buy'?price>=item.tp:price<=item.tp;if(hitSl||hitTp){item.status=hitTp&&!hitSl?'TP':'SL';item.finishedAt=Date.now();item.exitPrice=price;changed=true;if(state.selectedLogId===item.id){state.drawData=null;}}});
+  if(changed){persistModeStore();renderModeLogs();const active=activeModeRecord();renderSelectedMode(active||latestModeRecord());}
+ }
+
+ function drawAutoAnalysis(){
+  const item=activeModeRecord()||latestModeRecord();renderSelectedMode(item);
+ }
 function drawOverlay(){
  const canvas=$('drawLayer'),wrap=$('chartWrap');if(!canvas||!wrap||!state.chart)return;
  const w=wrap.clientWidth,h=wrap.clientHeight,dpr=window.devicePixelRatio||1;
  canvas.width=Math.max(1,Math.floor(w*dpr));canvas.height=Math.max(1,Math.floor(h*dpr));
  const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
  const d=state.drawData;if(!d)return;const s=state.candleSeries,ts=state.chart.timeScale(),x1=ts.timeToCoordinate(d.from)||0,x2=w-8;
- function line(price,color,label){const y=s.priceToCoordinate(price);if(y==null)return;ctx.save();ctx.strokeStyle=color;ctx.fillStyle=color;ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(Math.max(0,x1),y);ctx.lineTo(x2,y);ctx.stroke();ctx.setLineDash([]);ctx.font='11px system-ui';ctx.fillText(label+' '+fmt(price),Math.max(5,x2-125),Math.max(12,y-5));ctx.restore();}
+ const modeColor=d.mode==='intraday'?'#b58cff':d.mode==='swing'?'#ffc15c':'#55b9ff';
+ function line(price,color,label){const y=s.priceToCoordinate(price);if(y==null)return;ctx.save();ctx.strokeStyle=color;ctx.fillStyle=color;ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(Math.max(0,x1),y);ctx.lineTo(x2,y);ctx.stroke();ctx.setLineDash([]);ctx.font='11px system-ui';ctx.fillText(label+' '+fmt(price),Math.max(5,x2-145),Math.max(12,y-5));ctx.restore();}
  function zone(low,high,color,label,time){const y1=s.priceToCoordinate(high),y2=s.priceToCoordinate(low);if(y1==null||y2==null)return;const x=ts.timeToCoordinate(time),left=Math.max(0,x==null?x1:x),top=Math.min(y1,y2),height=Math.max(2,Math.abs(y2-y1));ctx.save();ctx.fillStyle=color;ctx.fillRect(left,top,Math.max(2,x2-left),height);ctx.strokeStyle=color;ctx.setLineDash([4,3]);ctx.strokeRect(left,top,Math.max(2,x2-left),height);ctx.fillStyle='#f3f6fb';ctx.font='11px system-ui';ctx.fillText(label,left+5,top+12);ctx.restore();}
- if(d.entry!=null&&d.sl!=null&&d.tp!=null){zone(Math.min(d.entry,d.tp),Math.max(d.entry,d.tp),'rgba(33,199,122,.10)','TARGET ZONE',d.from);zone(Math.min(d.entry,d.sl),Math.max(d.entry,d.sl),'rgba(255,99,116,.10)','RISK ZONE',d.from);}
- if(d.entry!=null&&d.sl!=null&&d.tp!=null){line(d.entry,'#67a9ff','ENTRY');line(d.sl,'#ff6374','STOP LOSS');line(d.tp,'#21c77a','TAKE PROFIT');}
+ if(d.entry!=null&&d.sl!=null&&d.tp!=null){zone(Math.min(d.entry,d.tp),Math.max(d.entry,d.tp),d.mode==='intraday'?'rgba(181,140,255,.12)':d.mode==='swing'?'rgba(255,193,92,.12)':'rgba(85,185,255,.12)',d.mode.toUpperCase()+' TARGET ZONE',d.from);zone(Math.min(d.entry,d.sl),Math.max(d.entry,d.sl),'rgba(255,99,116,.10)','RISK ZONE',d.from);}
+ if(d.entry!=null&&d.sl!=null&&d.tp!=null){line(d.entry,modeColor,'ENTRY');line(d.sl,'#ff6374','STOP LOSS');line(d.tp,'#21c77a','TAKE PROFIT');}
 }
 function forwardKey(){return 'sfaiv3-forward-'+String(state.symbol||'unknown').replace(/[^a-z0-9_-]/gi,'_');}
 function readForward(){try{return JSON.parse(localStorage.getItem(forwardKey())||'{"wins":0,"losses":0,"expired":0,"pending":[]}');}catch(_){return {wins:0,losses:0,expired:0,pending:[]};}}
@@ -273,21 +369,22 @@ function writeForward(d){try{localStorage.setItem(forwardKey(),JSON.stringify(d)
 function renderForward(){const d=readForward(),done=d.wins+d.losses;$('perfWins').textContent=d.wins;$('perfLosses').textContent=d.losses;$('perfOpen').textContent=d.pending.length;$('perfWinRate').textContent=done?(100*d.wins/done).toFixed(1)+'%':'—';$('perfNote').textContent='Selesai: '+done+' · Kedaluwarsa: '+d.expired+' · Simulasi memakai candle M1 Deriv; jika TP dan SL tersentuh dalam candle yang sama, dihitung SL (konservatif).';}
 function recordForwardSignal(t){if(!t||!t.time||state.lastForwardSignalTime===t.time)return;state.lastForwardSignalTime=t.time;const d=readForward();if(!d.pending.some(x=>x.time===t.time)){d.pending.push({...t,bars:0});if(d.pending.length>100)d.pending=d.pending.slice(-100);writeForward(d);}}
 function settleForwardTrade(c){if(!c)return;const d=readForward();let changed=false;d.pending=d.pending.filter(t=>{if(c.time<=t.time)return true;t.bars=(t.bars||0)+1;const sl=t.side==='buy'?c.low<=t.sl:c.high>=t.sl,tp=t.side==='buy'?c.high>=t.tp:c.low<=t.tp;if(sl&&tp){d.losses++;changed=true;return false;}if(sl){d.losses++;changed=true;return false;}if(tp){d.wins++;changed=true;return false;}if(t.bars>=20){d.expired++;changed=true;return false;}return true;});if(changed)writeForward(d);}
-function clearPlan(){['entry','sl','tp','riskDistance'].forEach(id=>$(id).textContent='—');state.drawData=null;drawOverlay();}
+function clearPlan(){['entry','sl','tp','riskDistance'].forEach(id=>$(id).textContent='—');if(!activeModeRecord())state.drawData=null;drawOverlay();}
  function updateFeedAge(){if(!state.lastTickAt){$('feedAge').textContent='Feed: —';return;}const sec=Math.floor((Date.now()-state.lastTickAt)/1000);$('feedAge').textContent='Update '+sec+' dtk lalu';if(sec>120){status('Feed stale · WAIT','bad');setSignal('wait','Feed harga tidak diperbarui lebih dari 120 detik.');clearPlan();}}
- $('connectBtn').onclick=connect;$('disconnectBtn').onclick=()=>disconnect();$('autoScrollBtn').onclick=()=>{state.autoScroll=!state.autoScroll;$('autoScrollBtn').textContent=state.autoScroll?'Auto gulir: Aktif':'Auto gulir ke candle terakhir';$('autoScrollBtn').setAttribute('aria-pressed',String(state.autoScroll));if(state.autoScroll)centerLastCandle();};$('symbol').onchange=selectSymbol;$('marketSearch').oninput=()=>{const current=$('symbol').value;renderSymbolOptions(current);if($('symbol').value!==current)selectSymbol();};$('timeframe').onchange=()=>{if(state.symbol){state.candles=state.mtfCandles[Number($('timeframe').value)]||[];state.candleSeries.setData(state.candles);state.drawData=null;drawOverlay();renderAnalysis();if(state.autoScroll)centerLastCandle();}};
+ document.querySelectorAll('.mode-btn').forEach(b=>b.onclick=()=>selectMode(b.dataset.mode));$('connectBtn').onclick=connect;$('disconnectBtn').onclick=()=>disconnect();$('autoScrollBtn').onclick=()=>{state.autoScroll=!state.autoScroll;$('autoScrollBtn').textContent=state.autoScroll?'Auto gulir: Aktif':'Auto gulir ke candle terakhir';$('autoScrollBtn').setAttribute('aria-pressed',String(state.autoScroll));if(state.autoScroll)centerLastCandle();};$('symbol').onchange=selectSymbol;$('marketSearch').oninput=()=>{const current=$('symbol').value;renderSymbolOptions(current);if($('symbol').value!==current)selectSymbol();};$('timeframe').onchange=()=>{ $('timeframe').value='60'; };
  async function runManualAnalysis(){
   const btn=$('analyzeBtn');if(btn.disabled)return;
-  btn.disabled=true;btn.textContent='MENGANALISIS…';$('chartInfo').textContent='Menjalankan analisis AI lokal…';
+  btn.disabled=true;btn.textContent='MENGANALISIS…';$('chartInfo').textContent='Menganalisis mode '+modeConfig(state.activeMode).name+'…';
   try{
-   await new Promise(resolve=>setTimeout(resolve,40));
-   if(!state.candles.length){setSignal('wait','Belum ada candle. Hubungkan market, pilih simbol, lalu tunggu data historis dimuat.');clearPlan();state.drawData=null;drawOverlay();$('chartInfo').textContent='Analisis belum berjalan: data candle belum tersedia.';return;}
-   renderAnalysis();drawAutoAnalysis();
-   const reason=$('signalReason').textContent;
-   $('chartInfo').textContent='Analisis selesai · M1 '+state.mtfCandles[60].length+' · M5 '+state.mtfCandles[300].length+' · M15 '+state.mtfCandles[900].length+' · H1 '+state.mtfCandles[3600].length+' · D1 '+state.mtfCandles[86400].length+' candle · '+$('signalText').textContent+' · '+reason;
+   await new Promise(resolve=>setTimeout(resolve,30));
+   if(!state.mtfCandles[60].length){setSignal('wait','Belum ada candle. Hubungkan market dan tunggu data historis dimuat.');$('chartInfo').textContent='Analisis menunggu data market.';return;}
+   renderAnalysis();
+   const existing=activeModeRecord();
+   if(existing){state.selectedLogId=existing.id;renderSelectedMode(existing);$('chartInfo').textContent='Zona '+modeConfig(state.activeMode).name+' masih aktif dan dipertahankan sampai TP atau SL.';}
+   else{recordModeSetup(state.activeMode,makeModeSetup(state.activeMode),true);const selected=latestModeRecord();if(selected)state.selectedLogId=selected.id;renderModeLogs();renderSelectedMode(selected,true);$('chartInfo').textContent='Analisis '+modeConfig(state.activeMode).name+' selesai · grafik tetap M1.';}
   }catch(error){
-   setSignal('wait','Analisis gagal dijalankan: '+(error&&error.message?error.message:'kesalahan tidak diketahui')+'. Periksa feed dan muat ulang aplikasi jika berulang.');clearPlan();state.drawData=null;drawOverlay();$('chartInfo').textContent='Terjadi kesalahan saat menjalankan analisis AI.';
-  }finally{btn.disabled=false;btn.textContent='ANALISA';}
+   setSignal('wait','Analisis gagal: '+(error&&error.message?error.message:'kesalahan tidak diketahui'));$('chartInfo').textContent='Terjadi kesalahan saat analisis.';
+  }finally{btn.disabled=false;btn.textContent='ANALISA '+modeConfig(state.activeMode).name;}
  }
  $('analyzeBtn').onclick=runManualAnalysis;
  function renderNews(){
@@ -301,7 +398,7 @@ function clearPlan(){['entry','sl','tp','riskDistance'].forEach(id=>$(id).textCo
   updated.textContent=n.updatedAt?'Pembaruan terakhir: '+new Date(n.updatedAt).toLocaleTimeString('id-ID')+' · GDELT DOC API':'Sumber eksternal: GDELT DOC API · pembaruan berkala 5 menit.';
  }
  window.addEventListener('sfa-news-update',renderNews);
- initChart();renderForward();renderNews();
+ initChart();renderForward();renderNews();selectMode('scalping');
  if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 })();
 </script>
