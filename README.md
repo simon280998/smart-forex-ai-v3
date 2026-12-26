@@ -26,6 +26,13 @@ Aplikasi memakai Deriv public WebSocket endpoint (tanpa autentikasi) untuk data 
 - Deteksi regime mengelompokkan trending, ranging, transisi, dan volatilitas tinggi. Model menampilkan skor arah BUY/SELL/WAIT serta metrik validasi holdout; skor bukan probabilitas profit.
 - Data harga tetap berasal dari Deriv. Konteks berita eksternal diambil dari GDELT DOC API (tanpa API key), diperbarui setiap 5 menit, dan hanya ditampilkan sebagai pemantau headline/peristiwa; tidak mengubah arah BUY/SELL secara otomatis. Ini bukan kalender ekonomi terverifikasi atau analisis sentimen institusional. Jika sumber gagal, analisis harga tetap berjalan.
 
+## Backtesting dan pembelajaran hasil
+- Tombol Backtest Historis menjalankan simulasi untuk mode Scalping, Intraday, atau Swing yang sedang dipilih. Hasil memuat jumlah transaksi, win rate, profit factor, expectancy dalam R, max drawdown dalam R, dan win rate out-of-sample pada 30% bagian akhir histori.
+- Backtest memakai aturan teknikal multi-timeframe tetap; ia bukan bukti akurasi model AI secara live dan tidak menggunakan candle masa depan untuk menentukan sinyal. Entry diasumsikan pada open candle berikutnya.
+- Spread, komisi, slippage, swap, perbedaan harga broker, serta latensi belum dimodelkan. Hasil dapat lebih baik daripada eksekusi nyata.
+- Hasil TP/SL dari zona aplikasi disimpan lokal pada perangkat, dipisah per simbol dan mode. Setelah minimal 12 hasil, mesin menyesuaikan ambang keputusan secara terbatas; ia tidak mengubah ambang secara agresif dan tidak menjamin peningkatan profit.
+- Klasifikasi headline emas/USD memakai kata kunci sederhana dari GDELT, ditampilkan sebagai konteks saja. Kalender ekonomi resmi dan model sentimen institusional belum terintegrasi.
+
 ## Catatan penting
 - Harga Deriv tidak sama persis dengan harga Exness Standard MT5. Bandingkan spread dan harga di Exness sebelum keputusan trading.
 - Ini bukan koneksi ke akun Exness/MT5. Tidak meminta password, token Exness, atau melakukan order.
