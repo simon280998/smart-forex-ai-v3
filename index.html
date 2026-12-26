@@ -176,7 +176,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
  function requestNextHistory(granOverride,endOverride,countOverride){
   if(!state.connected||!state.symbol)return;
   const gran=granOverride||state.historyQueue.shift();
-  if(!gran){state.historyActive=null;$('chartInfo').textContent='Riwayat selesai · M1 '+state.mtfCandles[60].length+'/901 · M5 '+state.mtfCandles[300].length+'/161 · M15 '+state.mtfCandles[900].length+'/20';renderAnalysis();return;}
+  if(!gran){state.historyActive=null;$('chartInfo').textContent='Riwayat selesai · M1 '+state.mtfCandles[60].length+'/240 · M5 '+state.mtfCandles[300].length+'/60 · M15 '+state.mtfCandles[900].length+'/20';renderAnalysis();return;}
   const req=++state.historySeq,count=countOverride??state.historyTargets[gran],end=endOverride||'latest';
   state.historyReqs[req]={gran,count,end};state.historyActive=req;
   send({ticks_history:state.symbol,adjust_start_time:1,count,end,granularity:gran,style:'candles',req_id:req});
@@ -216,7 +216,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   state.ema50Series.setData(lineData(e50));
   state.bbUpperSeries.setData(lineData(bb.upper));state.bbMiddleSeries.setData(lineData(bb.mid));state.bbLowerSeries.setData(lineData(bb.lower));
   $('ema50').textContent=fmt(v50);$('rsi').textContent=fmt(vR);$('bbUpper').textContent=fmt(bb.upper[i]);$('bbMiddle').textContent=fmt(bb.mid[i]);$('bbLower').textContent=fmt(bb.lower[i]);
-  if(state.mtfCandles[60].length<240||state.mtfCandles[300].length<60||state.mtfCandles[900].length<20||v50==null||vR==null){setSignal('wait','AI adaptif membutuhkan minimal 240 candle M1, 60 candle M5, dan 20 candle M15.');clearPlan();$('mtfM1').textContent=state.mtfCandles[60].length+'/240';$('mtfM5').textContent=state.mtfCandles[300].length+'/60';$('mtfM15').textContent=state.mtfCandles[900].length+'/61';$('marketRegime').textContent='Belum cukup';return;}
+  if(state.mtfCandles[60].length<240||state.mtfCandles[300].length<60||state.mtfCandles[900].length<20||v50==null||vR==null){setSignal('wait','AI adaptif membutuhkan minimal 240 candle M1, 60 candle M5, dan 20 candle M15.');clearPlan();$('mtfM1').textContent=state.mtfCandles[60].length+'/240';$('mtfM5').textContent=state.mtfCandles[300].length+'/60';$('mtfM15').textContent=state.mtfCandles[900].length+'/20';$('marketRegime').textContent='Belum cukup';return;}
   const age=state.lastTickAt?Date.now()-state.lastTickAt:Infinity;
   if(age>120000){setSignal('wait','Feed tick tidak baru atau market sedang tidak mengirim data.');clearPlan();return;}
   if(!window.SmartForexAI){setSignal('wait','Mesin AI lokal belum berhasil dimuat.');clearPlan();return;}
