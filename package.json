@@ -7,7 +7,8 @@
     "prepare:web": "node scripts/prepare-web.mjs",
     "check:web": "node scripts/check-web.mjs",
     "android:sync": "npm run prepare:web && cap sync android",
-    "test:backtest": "node scripts/test-backtest.mjs"
+    "test:backtest": "node scripts/test-backtest.mjs",
+    "test:ai": "node scripts/test-ai-engine.mjs"
   },
   "dependencies": {
     "@capacitor/android": "6.2.0",
