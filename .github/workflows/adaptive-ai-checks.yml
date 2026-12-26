@@ -16,8 +16,14 @@ jobs:
         run: |
           node --check ai-engine.js
           node --check news-intel.js
+          node --check backtest-engine.js
+          npm run test:backtest
       - name: Check required engine and app integration
         run: |
+          grep -q "window.SFBacktest" backtest-engine.js
+          grep -q "backtest-engine.js" index.html
+          grep -q "news-intel.js" scripts/prepare-web.mjs
+          grep -q "backtest-engine.js" scripts/prepare-web.mjs
           grep -q "window.SmartForexAI" ai-engine.js
           grep -q "window.SFNewsIntel" news-intel.js
           grep -q "news-intel.js" index.html
