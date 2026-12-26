@@ -5,18 +5,18 @@ const manifestPath = 'android/app/src/main/AndroidManifest.xml';
 let manifest = await readFile(manifestPath, 'utf8');
 if (!manifest.includes('android.permission.REQUEST_INSTALL_PACKAGES')) manifest = manifest.replace('<application', '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <application');
 // Replace any stale updater provider entry so its authority and metadata are always paired.
-manifest = manifest.replace(/<provider\\b[\\s\\S]*?<\\/provider>/g, block => block.includes('.apkprovider') ? '' : block);
-const provider = `
+manifest = manifest.replace(/<provider\b[\s\S]*?<\/provider>/g, block => block.includes('.apkprovider') ? '' : block);
+const provider = \`
         <provider
             android:name="androidx.core.content.FileProvider"
-            android:authorities="\\${applicationId}.apkprovider"
+            android:authorities="\${applicationId}.apkprovider"
             android:exported="false"
             android:grantUriPermissions="true">
             <meta-data
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/apk_file_paths" />
-        </provider>`;
-manifest = manifest.replace('</application>', provider + '\\n    </application>');
+        </provider>\`;
+manifest = manifest.replace('</application>', provider + '\n    </application>');
 await writeFile(manifestPath, manifest);
 const xmlDir = 'android/app/src/main/res/xml';
 await mkdir(xmlDir, { recursive: true });
