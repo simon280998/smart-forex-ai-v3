@@ -79,11 +79,14 @@ jobs:
               }
           '''
           if "signingConfigs {" not in s:
-              s = re.sub(r'(android\\s*\\{)', r'\\1' + signing, s, count=1)
-          pattern = r'(buildTypes\\s*\\{\\s*release\\s*\\{)'
+              android_pattern = r'(android\s*\{)'
+              if not re.search(android_pattern, s):
+                  raise SystemExit("Could not find android block in android/app/build.gradle")
+              s = re.sub(android_pattern, r'\1' + signing, s, count=1)
+          pattern = r'(buildTypes\s*\{\s*release\s*\{)'
           if not re.search(pattern, s):
               raise SystemExit("Could not find release build type in android/app/build.gradle")
-          s = re.sub(pattern, r'\\1\\n            signingConfig signingConfigs.release', s, count=1)
+          s = re.sub(pattern, r'\1\n            signingConfig signingConfigs.release', s, count=1)
           p.write_text(s)
           PY
 
