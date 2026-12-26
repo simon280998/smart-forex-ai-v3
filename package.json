@@ -5,6 +5,7 @@
   "description": "Smart Forex AI V3 Android standalone app",
   "scripts": {
     "prepare:web": "node scripts/prepare-web.mjs",
+    "check:web": "node scripts/check-web.mjs",
     "android:sync": "npm run prepare:web && cap sync android"
   },
   "dependencies": {
