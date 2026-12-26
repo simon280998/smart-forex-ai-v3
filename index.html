@@ -361,7 +361,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
  function evaluateAllModes(){return false;}
  function updateActiveModeZones(price){
   if(!Number.isFinite(price))return;let changed=false;
-  state.modeLogs.forEach(item=>{if(item.status!=='ACTIVE')return;const hitSl=item.side==='buy'?price<=item.sl:price>=item.sl,hitTp=item.side==='buy'?price>=item.tp:price<=item.tp;if(hitSl||hitTp){item.status=hitTp&&!hitSl?'TP':'SL';item.finishedAt=Date.now();item.exitPrice=price;if(window.SmartForexAI?.recordOutcome)window.SmartForexAI.recordOutcome(state.symbol,item.mode,hitTp&&!hitSl?'win':'loss');changed=true;if(state.selectedLogId===item.id||item.mode===state.activeMode){state.zoneVisible=false;state.drawData=null;}}});
+  state.modeLogs.forEach(item=>{if(item.status!=='ACTIVE')return;const hitSl=item.side==='buy'?price<=item.sl:price>=item.sl,hitTp=item.side==='buy'?price>=item.tp:price<=item.tp;if(hitSl||hitTp){item.status=hitTp&&!hitSl?'TP':'SL';item.finishedAt=Date.now();item.exitPrice=price;if(window.SmartForexAI?.recordOutcome)window.SmartForexAI.recordOutcome(state.symbol,item.mode,hitTp&&!hitSl?'win':'loss');renderLearningStats();changed=true;if(state.selectedLogId===item.id||item.mode===state.activeMode){state.zoneVisible=false;state.drawData=null;}}});
   if(changed){persistModeStore();renderModeLogs();const active=activeModeRecord();renderSelectedMode(active||latestModeRecord());}
  }
 
