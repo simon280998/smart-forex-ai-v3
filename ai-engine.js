@@ -30,14 +30,14 @@
   const momentum=i>=3?scale((ind.c[i]-ind.c[i-3])/a,4):0;
   return [trend,momentum,(ind.rsi[i]-50)/50];
  }
- function atOrBefore(cs,time){let lo=0,hi=cs.length-1,ans=-1;while(lo<=hi){const m=(lo+hi)>>1;if(cs[m].time<=time){ans=m;lo=m+1;}else hi=m-1;}return ans;}
+ function atOrBefore(cs,time,seconds){let lo=0,hi=cs.length-1,ans=-1;while(lo<=hi){const m=(lo+hi)>>1;if(cs[m].time+seconds<=time){ans=m;lo=m+1;}else hi=m-1;}return ans;}
  function softmax(z){const m=Math.max(...z),e=z.map(v=>Math.exp(clamp(v-m,-30,30))),s=e.reduce((a,b)=>a+b,0)||1;return e.map(v=>v/s);}
  function predict(w,x){return softmax(w.map(row=>row.reduce((s,v,j)=>s+v*x[j],0)));}
  function samplesFor(m1,m5,m15){
   const a1=indicators(m1),a5=indicators(m5),a15=indicators(m15),out=[];
   for(let i=55;i<m1.length-HORIZON;i++){
    if(!(a1.atr[i]>0))continue;
-   const j5=atOrBefore(m5,m1[i].time),j15=atOrBefore(m15,m1[i].time);
+   const j5=atOrBefore(m5,m1[i].time,300),j15=atOrBefore(m15,m1[i].time,900);
    if(j5<50||j15<50)continue;
    const move=(m1[i+HORIZON].close-m1[i].close)/a1.atr[i],y=move>.38?2:move<-.38?0:1;
    out.push({x:[1,...baseFeatures(m1,a1,i),...contextFeatures(m5,a5,j5),...contextFeatures(m15,a15,j15)],y});
@@ -48,7 +48,7 @@
  function keyFor(k){return 'sfaiv3-mtf-model-'+String(k).replace(/[^a-z0-9_-]/gi,'_');}
  function train(set,key,lastTime){
   if(set.length<60)return null;
-  const split=Math.max(40,Math.floor(set.length*.8)),trainSet=set.slice(0,split),testSet=set.slice(split);
+  const split=Math.max(40,Math.floor(set.length*.8)),trainSet=set.slice(0,Math.max(1,split-HORIZON)),testSet=set.slice(split);
   let w=Array.from({length:3},()=>Array(DIM+1).fill(0));
   for(let epoch=0;epoch<EPOCHS;epoch++)for(const s of trainSet){
    const p=predict(w,s.x);
@@ -70,7 +70,7 @@
   let model=load(key);
   if(!model||model.lastTime!==latest)model=train(set,key,latest)||model;
   if(!model)return {status:'training',reason:'Sampel historis M1/M5/M15 belum cukup untuk melatih model.',samples:set.length};
-  const a1=indicators(m1),a5=indicators(m5),a15=indicators(m15),i=m1.length-1,j5=atOrBefore(m5,m1[i].time),j15=atOrBefore(m15,m1[i].time);
+  const a1=indicators(m1),a5=indicators(m5),a15=indicators(m15),i=m1.length-1,j5=atOrBefore(m5,m1[i].time,300),j15=atOrBefore(m15,m1[i].time,900);
   if(i<55||j5<50||j15<50||!a1.atr[i])return {status:'training',reason:'Menunggu candle lengkap pada ketiga timeframe.',samples:model.samples};
   const p=predict(model.weights,[1,...baseFeatures(m1,a1,i),...contextFeatures(m5,a5,j5),...contextFeatures(m15,a15,j15)]);
   const ranked=p.map((v,k)=>({v,k})).sort((a,b)=>b.v-a.v),top=ranked[0],margin=top.v-ranked[1].v;
