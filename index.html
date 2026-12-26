@@ -214,7 +214,21 @@ function drawOverlay(){
 }
 function clearPlan(){['entry','sl','tp','riskDistance'].forEach(id=>$(id).textContent='—');}
  function updateFeedAge(){if(!state.lastTickAt){$('feedAge').textContent='Feed: —';return;}const sec=Math.floor((Date.now()-state.lastTickAt)/1000);$('feedAge').textContent='Update '+sec+' dtk lalu';if(sec>120){status('Feed stale · WAIT','bad');setSignal('wait','Feed harga tidak diperbarui lebih dari 120 detik.');}}
- $('connectBtn').onclick=connect;$('disconnectBtn').onclick=()=>disconnect();$('autoScrollBtn').onclick=()=>{state.autoScroll=!state.autoScroll;$('autoScrollBtn').textContent=state.autoScroll?'Auto gulir: Aktif':'Auto gulir ke candle terakhir';$('autoScrollBtn').setAttribute('aria-pressed',String(state.autoScroll));if(state.autoScroll)centerLastCandle();};$('symbol').onchange=selectSymbol;$('timeframe').onchange=()=>{if(state.symbol){state.drawData=null;drawOverlay();selectSymbol();}};$('analyzeBtn').onclick=()=>{renderAnalysis();drawAutoAnalysis();};
+ $('connectBtn').onclick=connect;$('disconnectBtn').onclick=()=>disconnect();$('autoScrollBtn').onclick=()=>{state.autoScroll=!state.autoScroll;$('autoScrollBtn').textContent=state.autoScroll?'Auto gulir: Aktif':'Auto gulir ke candle terakhir';$('autoScrollBtn').setAttribute('aria-pressed',String(state.autoScroll));if(state.autoScroll)centerLastCandle();};$('symbol').onchange=selectSymbol;$('timeframe').onchange=()=>{if(state.symbol){state.drawData=null;drawOverlay();selectSymbol();}};
+ async function runManualAnalysis(){
+  const btn=$('analyzeBtn');if(btn.disabled)return;
+  btn.disabled=true;btn.textContent='MENGANALISIS…';$('chartInfo').textContent='Menjalankan analisis AI lokal…';
+  try{
+   await new Promise(resolve=>setTimeout(resolve,40));
+   if(!state.candles.length){setSignal('wait','Belum ada candle. Hubungkan market, pilih simbol, lalu tunggu data historis dimuat.');clearPlan();state.drawData=null;drawOverlay();$('chartInfo').textContent='Analisis belum berjalan: data candle belum tersedia.';return;}
+   renderAnalysis();drawAutoAnalysis();
+   const reason=$('signalReason').textContent;
+   $('chartInfo').textContent='Analisis selesai · '+state.candles.length+' candle · '+$('signalText').textContent+' · '+reason;
+  }catch(error){
+   setSignal('wait','Analisis gagal dijalankan: '+(error&&error.message?error.message:'kesalahan tidak diketahui')+'. Periksa feed dan muat ulang aplikasi jika berulang.');clearPlan();state.drawData=null;drawOverlay();$('chartInfo').textContent='Terjadi kesalahan saat menjalankan analisis AI.';
+  }finally{btn.disabled=false;btn.textContent='ANALISA';}
+ }
+ $('analyzeBtn').onclick=runManualAnalysis;
  initChart();
  if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 })();
