@@ -47,7 +47,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   <div class="small" style="margin-top:7px">Feed publik Deriv tidak memerlukan App ID atau PAT. App ID milikmu sudah tercatat di dashboard, tetapi tidak perlu ditaruh di halaman publik. Simbol emas harus ditemukan dari daftar market aktif; aplikasi tidak akan mengganti XAUUSD dengan instrumen lain secara diam-diam.</div>
   <div class="chart-head" style="margin-top:14px"><b>Grafik candlestick</b><div class="row"><button id="analyzeBtn" class="primary">ANALISA</button><span class="small" id="chartInfo">Menunggu feed</span></div></div>
   <div id="chartWrap" style="position:relative;width:100%"><div id="chart"></div><canvas id="drawLayer" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3"></canvas></div>
-  <div class="small" style="margin-top:7px">Gambar manual: Support/Resistance · BOS · FVG · Entry · SL · TP. Dua candle terakhir dikecualikan dari konfirmasi struktur.</div>
+  <div class="small" style="margin-top:7px">Visualisasi grafik hanya menampilkan Entry, Stop Loss (SL), dan Take Profit (TP).</div>
  </section>
 
  <section class="panel">
@@ -182,20 +182,14 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
  }
  
 function drawAutoAnalysis(){
- const cs=state.candles.slice(0,-2);
- if(cs.length<60){state.drawData=null;drawOverlay();setSignal('wait','Minimal 62 candle diperlukan agar dua candle terakhir dikecualikan.');return;}
- const pivots=[];
- for(let i=2;i<cs.length-2;i++){let hi=true,lo=true;for(let j=i-2;j<=i+2;j++){if(j===i)continue;if(cs[j].high>=cs[i].high)hi=false;if(cs[j].low<=cs[i].low)lo=false;}if(hi)pivots.push({type:'R',price:cs[i].high});if(lo)pivots.push({type:'S',price:cs[i].low});}
- const highs=pivots.filter(p=>p.type==='R'),lows=pivots.filter(p=>p.type==='S');
- const resistance=highs[highs.length-1]||null,support=lows[lows.length-1]||null,last=cs[cs.length-1];
- let bos=null;if(resistance&&last.close>resistance.price)bos={type:'BOS UP',price:resistance.price};if(support&&last.close<support.price)bos={type:'BOS DOWN',price:support.price};
- const gaps=[];for(let i=Math.max(2,cs.length-120);i<cs.length;i++){const a=cs[i-2],b=cs[i];if(b.low>a.high)gaps.push({type:'BULL FVG',low:a.high,high:b.low,time:a.time});if(b.high<a.low)gaps.push({type:'BEAR FVG',low:b.high,high:a.low,time:a.time});}
- const signal=$('signalText').textContent,dir=signal==='BUY'?'buy':signal==='SELL'?'sell':'wait';
+ const cs=state.candles;
+ const signal=$('signalText').textContent;
+ const dir=signal==='BUY'?'buy':signal==='SELL'?'sell':'wait';
  const entry=Number($('entry').textContent),sl=Number($('sl').textContent),tp=Number($('tp').textContent);
- const aligned=gaps.filter(g=>dir==='buy'?g.type==='BULL FVG':dir==='sell'?g.type==='BEAR FVG':true);
- state.drawData={support,resistance,bos,fvg:aligned[aligned.length-1]||null,entry:Number.isFinite(entry)?entry:null,sl:Number.isFinite(sl)?sl:null,tp:Number.isFinite(tp)?tp:null,dir,from:cs[Math.max(0,cs.length-80)].time};
- drawOverlay();$('chartInfo').textContent='Analisis selesai · '+$('timeframe').selectedOptions[0].text+' · struktur terkonfirmasi';
- if(dir==='wait')setSignal('wait','Belum ada setup EMA/RSI valid. Level struktur tetap digambar; jangan memaksakan entry.');
+ const valid=dir!=='wait'&&Number.isFinite(entry)&&Number.isFinite(sl)&&Number.isFinite(tp);
+ state.drawData=valid?{entry,sl,tp,dir,from:cs[Math.max(0,cs.length-80)]?.time}:null;
+ drawOverlay();
+ $('chartInfo').textContent=valid?'Level Entry · SL · TP ditampilkan':'Belum ada level Entry, SL, dan TP yang valid';
 }
 function drawOverlay(){
  const canvas=$('drawLayer'),wrap=$('chartWrap');if(!canvas||!wrap||!state.chart)return;
@@ -205,9 +199,7 @@ function drawOverlay(){
  const d=state.drawData;if(!d)return;const s=state.candleSeries,ts=state.chart.timeScale(),x1=ts.timeToCoordinate(d.from)||0,x2=w-8;
  function line(price,color,label){const y=s.priceToCoordinate(price);if(y==null)return;ctx.save();ctx.strokeStyle=color;ctx.fillStyle=color;ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(Math.max(0,x1),y);ctx.lineTo(x2,y);ctx.stroke();ctx.setLineDash([]);ctx.font='11px system-ui';ctx.fillText(label+' '+fmt(price),Math.max(5,x2-125),Math.max(12,y-5));ctx.restore();}
  function zone(low,high,color,label,time){const y1=s.priceToCoordinate(high),y2=s.priceToCoordinate(low);if(y1==null||y2==null)return;const x=ts.timeToCoordinate(time),left=Math.max(0,x==null?x1:x),top=Math.min(y1,y2),height=Math.max(2,Math.abs(y2-y1));ctx.save();ctx.fillStyle=color;ctx.fillRect(left,top,Math.max(2,x2-left),height);ctx.strokeStyle=color;ctx.setLineDash([4,3]);ctx.strokeRect(left,top,Math.max(2,x2-left),height);ctx.fillStyle='#f3f6fb';ctx.font='11px system-ui';ctx.fillText(label,left+5,top+12);ctx.restore();}
- if(d.support)line(d.support.price,'#21c77a','SUPPORT');if(d.resistance)line(d.resistance.price,'#ff6374','RESISTANCE');if(d.bos)line(d.bos.price,'#ffc15c',d.bos.type);
  if(d.entry!=null&&d.sl!=null&&d.tp!=null){zone(Math.min(d.entry,d.tp),Math.max(d.entry,d.tp),'rgba(33,199,122,.10)','TARGET ZONE',d.from);zone(Math.min(d.entry,d.sl),Math.max(d.entry,d.sl),'rgba(255,99,116,.10)','RISK ZONE',d.from);}
- if(d.fvg)zone(d.fvg.low,d.fvg.high,d.fvg.type==='BULL FVG'?'rgba(33,199,122,.20)':'rgba(255,99,116,.20)',d.fvg.type,d.fvg.time);
  if(d.entry!=null&&d.sl!=null&&d.tp!=null){line(d.entry,'#67a9ff','ENTRY');line(d.sl,'#ff6374','STOP LOSS');line(d.tp,'#21c77a','TAKE PROFIT');}
 }
 function clearPlan(){['entry','sl','tp','riskDistance'].forEach(id=>$(id).textContent='—');}
