@@ -175,7 +175,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
  }
  function loadHistory(history,reqId){
   if(!history.candles)return;
-  const gran=state.historyReqs[Number(reqId)];if(!gran)return;const rows=history.candles.map(c=>({time:Number(c.epoch),open:Number(c.open),high:Number(c.high),low:Number(c.low),close:Number(c.close)})).filter(c=>Number.isFinite(c.close)).sort((a,b)=>a.time-b.time);state.mtfCandles[gran]=rows;state.candles=state.mtfCandles[Number($('timeframe').value)]||[];
+  const gran=state.historyReqs[Number(reqId)];if(!gran)return;const rows=history.candles.map(c=>({time:Number(c.epoch),open:Number(c.open),high:Number(c.high),low:Number(c.low),close:Number(c.close)})).filter(c=>[c.time,c.open,c.high,c.low,c.close].every(Number.isFinite)&&c.high>=c.low).sort((a,b)=>a.time-b.time);state.mtfCandles[gran]=rows;state.candles=state.mtfCandles[Number($('timeframe').value)]||[];
   if(gran===Number($('timeframe').value)){state.candleSeries.setData(state.candles);$('chartInfo').textContent=state.candles.length+' candle historis · '+state.symbol;}
   if(state.autoScroll)centerLastCandle();renderAnalysis();
  }
