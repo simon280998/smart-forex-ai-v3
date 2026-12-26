@@ -223,7 +223,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   const ai=window.SmartForexAI.analyze({m1:state.mtfCandles[60],m5:state.mtfCandles[300],m15:state.mtfCandles[900]},state.symbol);
   if(ai.status!=='ready'){setSignal('wait',ai.reason);clearPlan();return;}
   const p=ai.probabilities;$('mtfM1').textContent='Aktif · '+state.mtfCandles[60].length;$('mtfM5').textContent=ai.m5Bias>0?'Bullish':ai.m5Bias<0?'Bearish':'Netral';$('mtfM15').textContent=ai.m15Bias>0?'Bullish':ai.m15Bias<0?'Bearish':'Netral';$('marketRegime').textContent=ai.regime||'—';
-  const scores='Skor model: BUY '+(p.buy*100).toFixed(1)+'% · SELL '+(p.sell*100).toFixed(1)+'% · WAIT '+(p.wait*100).toFixed(1)+'%. Validasi historis: '+(ai.validationAccuracy==null?'belum tersedia':(ai.validationAccuracy*100).toFixed(1)+'% dari '+ai.validationCount+' sampel');
+  const scores='Konsensus arah: BUY '+(p.buy*100).toFixed(1)+'% · SELL '+(p.sell*100).toFixed(1)+'% · WAIT '+(p.wait*100).toFixed(1)+'%. Validasi historis: '+(ai.validationAccuracy==null?'belum tersedia':(ai.validationAccuracy*100).toFixed(1)+'% dari '+ai.validationCount+' sampel');
   const dir=ai.decision.toLowerCase();
   if(dir==='wait'){setSignal('wait',ai.reason+' '+scores+' Sampel belajar: '+ai.samples+'.');clearPlan();return;}
   const closedM1=state.mtfCandles[60].slice(0,-1);const lastM1=closedM1[closedM1.length-1];if(!lastM1){setSignal('wait','Menunggu candle M1 selesai.');clearPlan();return;}const entry=lastM1.close,sw=closedM1.slice(-10);
@@ -232,7 +232,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   if(!(distance>0&&Number.isFinite(distance))){setSignal('wait','AI mendeteksi arah, tetapi swing belum menyediakan Stop Loss valid. Tidak ada rencana entry.');clearPlan();return;}
   const target=dir==='buy'?entry+1.5*distance:entry-1.5*distance;
   $('entry').textContent=fmt(entry);$('sl').textContent=fmt(stop);$('tp').textContent=fmt(target);$('riskDistance').textContent=fmt(distance);recordForwardSignal({time:lastM1.time,side:dir,entry,sl:stop,tp:target});
-  setSignal(dir,ai.reason+' '+scores+' Sampel belajar: '+ai.samples+'. Skor model belum dikalibrasi dan bukan peluang profit terjamin.');
+  setSignal(dir,ai.reason+' '+scores+' Sampel belajar: '+ai.samples+'. Persentase adalah skor konsensus arah, bukan probabilitas profit.');
  }
  
 function drawAutoAnalysis(){
