@@ -3,7 +3,7 @@ import vm from 'node:vm';
 const source=await readFile('backtest-engine.js','utf8');
 const context={window:{}};vm.runInNewContext(source,context);
 const make=(n,sec,start=1700000000)=>{const out=[];let p=100;for(let i=0;i<n;i++){const drift=Math.sin(i/18)*.09+.025;const o=p;p+=drift;out.push({time:start+i*sec,open:o,high:Math.max(o,p)+.12,low:Math.min(o,p)-.12,close:p});}return out;};
-const data={symbol:'TEST',m1:make(1800,60),m5:make(600,300),m15:make(260,900),m60:make(260,3600),m1440:make(100,86400)};
+const data={symbol:'TEST',m1:make(1800,60),m5:make(600,300),m15:make(260,900),m60:make(2000,3600),m1440:make(100,86400)};
 for(const mode of ['scalping','intraday','swing']){const r=context.window.SFBacktest.run({...data,mode});if(r.status!=='ready')throw new Error(mode+' backtest failed to initialize: '+r.reason);if(!Number.isFinite(r.summary.trades)||!Number.isFinite(r.summary.maxDrawdownR))throw new Error(mode+' metrics are invalid');}
 const result=context.window.SFBacktest.run({mode:'scalping',...data});
 if(!['ready','insufficient'].includes(result.status))throw new Error('Unexpected backtest status');
