@@ -93,7 +93,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
 <script>
 (() => {
  const $ = id => document.getElementById(id);
- const state = {ws:null, connected:false, symbol:'', marketSymbols:[], candles:[], mtfCandles:{60:[],300:[],900:[]}, historyReqs:{}, historyQueue:[], historyActive:null, historySeq:2000, historyTargets:{60:900,300:160,900:60}, lastTickAt:0, lastPrice:null, timer:null, chart:null, candleSeries:null, ema50Series:null, bbUpperSeries:null, bbMiddleSeries:null, bbLowerSeries:null, reconnecting:false, drawData:null, autoScroll:false, lastForwardSignalTime:0};
+ const state = {ws:null, connected:false, symbol:'', marketSymbols:[], candles:[], mtfCandles:{60:[],300:[],900:[]}, historyReqs:{}, historyQueue:[], historyActive:null, historySeq:2000, historyTargets:{60:901,300:161,900:61}, lastTickAt:0, lastPrice:null, timer:null, chart:null, candleSeries:null, ema50Series:null, bbUpperSeries:null, bbMiddleSeries:null, bbLowerSeries:null, reconnecting:false, drawData:null, autoScroll:false, lastForwardSignalTime:0};
  const fmt = n => Number.isFinite(n) ? n.toFixed(2) : '—';
  const timeFmt = t => new Date(t*1000).toLocaleString('id-ID',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'short'});
  function status(text,kind=''){ $('status').textContent=text; $('status').className='pill '+kind; }
@@ -176,7 +176,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
  function requestNextHistory(granOverride,endOverride,countOverride){
   if(!state.connected||!state.symbol)return;
   const gran=granOverride||state.historyQueue.shift();
-  if(!gran){state.historyActive=null;$('chartInfo').textContent='Riwayat selesai · M1 '+state.mtfCandles[60].length+'/900 · M5 '+state.mtfCandles[300].length+'/160 · M15 '+state.mtfCandles[900].length+'/60';renderAnalysis();return;}
+  if(!gran){state.historyActive=null;$('chartInfo').textContent='Riwayat selesai · M1 '+state.mtfCandles[60].length+'/901 · M5 '+state.mtfCandles[300].length+'/161 · M15 '+state.mtfCandles[900].length+'/61';renderAnalysis();return;}
   const req=++state.historySeq,count=countOverride??state.historyTargets[gran],end=endOverride||'latest';
   state.historyReqs[req]={gran,count,end};state.historyActive=req;
   send({ticks_history:state.symbol,adjust_start_time:1,count,end,granularity:gran,style:'candles',req_id:req});
@@ -216,11 +216,11 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   state.ema50Series.setData(lineData(e50));
   state.bbUpperSeries.setData(lineData(bb.upper));state.bbMiddleSeries.setData(lineData(bb.mid));state.bbLowerSeries.setData(lineData(bb.lower));
   $('ema50').textContent=fmt(v50);$('rsi').textContent=fmt(vR);$('bbUpper').textContent=fmt(bb.upper[i]);$('bbMiddle').textContent=fmt(bb.mid[i]);$('bbLower').textContent=fmt(bb.lower[i]);
-  if(state.mtfCandles[60].length<900||state.mtfCandles[300].length<160||state.mtfCandles[900].length<60||v50==null||vR==null){setSignal('wait','AI adaptif membutuhkan minimal 900 candle M1, 160 candle M5, dan 60 candle M15.');clearPlan();$('mtfM1').textContent=state.mtfCandles[60].length+'/900';$('mtfM5').textContent=state.mtfCandles[300].length+'/160';$('mtfM15').textContent=state.mtfCandles[900].length+'/60';$('marketRegime').textContent='Belum cukup';return;}
+  if(state.mtfCandles[60].length<901||state.mtfCandles[300].length<161||state.mtfCandles[900].length<61||v50==null||vR==null){setSignal('wait','AI adaptif membutuhkan minimal 900 candle M1, 160 candle M5, dan 60 candle M15.');clearPlan();$('mtfM1').textContent=state.mtfCandles[60].length+'/901';$('mtfM5').textContent=state.mtfCandles[300].length+'/161';$('mtfM15').textContent=state.mtfCandles[900].length+'/61';$('marketRegime').textContent='Belum cukup';return;}
   const age=state.lastTickAt?Date.now()-state.lastTickAt:Infinity;
   if(age>120000){setSignal('wait','Feed tick tidak baru atau market sedang tidak mengirim data.');clearPlan();return;}
   if(!window.SmartForexAI){setSignal('wait','Mesin AI lokal belum berhasil dimuat.');clearPlan();return;}
-  const ai=window.SmartForexAI.analyze(state.mtfCandles,state.symbol);
+  const ai=window.SmartForexAI.analyze({m1:state.mtfCandles[60],m5:state.mtfCandles[300],m15:state.mtfCandles[900]},state.symbol);
   if(ai.status!=='ready'){setSignal('wait',ai.reason);clearPlan();return;}
   const p=ai.probabilities;$('mtfM1').textContent='Aktif · '+state.mtfCandles[60].length;$('mtfM5').textContent=ai.m5Bias>0?'Bullish':ai.m5Bias<0?'Bearish':'Netral';$('mtfM15').textContent=ai.m15Bias>0?'Bullish':ai.m15Bias<0?'Bearish':'Netral';$('marketRegime').textContent=ai.regime||'—';
   const scores='Skor model: BUY '+(p.buy*100).toFixed(1)+'% · SELL '+(p.sell*100).toFixed(1)+'% · WAIT '+(p.wait*100).toFixed(1)+'%. Validasi historis: '+(ai.validationAccuracy==null?'belum tersedia':(ai.validationAccuracy*100).toFixed(1)+'% dari '+ai.validationCount+' sampel');
@@ -273,7 +273,7 @@ function clearPlan(){['entry','sl','tp','riskDistance'].forEach(id=>$(id).textCo
    if(!state.candles.length){setSignal('wait','Belum ada candle. Hubungkan market, pilih simbol, lalu tunggu data historis dimuat.');clearPlan();state.drawData=null;drawOverlay();$('chartInfo').textContent='Analisis belum berjalan: data candle belum tersedia.';return;}
    renderAnalysis();drawAutoAnalysis();
    const reason=$('signalReason').textContent;
-   $('chartInfo').textContent='Analisis selesai · '+state.candles.length+' candle · '+$('signalText').textContent+' · '+reason;
+   $('chartInfo').textContent='Analisis selesai · M1 '+state.mtfCandles[60].length+' · M5 '+state.mtfCandles[300].length+' · M15 '+state.mtfCandles[900].length+' candle · '+$('signalText').textContent+' · '+reason;
   }catch(error){
    setSignal('wait','Analisis gagal dijalankan: '+(error&&error.message?error.message:'kesalahan tidak diketahui')+'. Periksa feed dan muat ulang aplikasi jika berulang.');clearPlan();state.drawData=null;drawOverlay();$('chartInfo').textContent='Terjadi kesalahan saat menjalankan analisis AI.';
   }finally{btn.disabled=false;btn.textContent='ANALISA';}
