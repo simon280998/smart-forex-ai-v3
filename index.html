@@ -59,8 +59,11 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   <div class="grid" style="margin-top:10px">
    <div class="metric"><span>EMA 50 · Arah tren</span><b id="ema50">—</b></div>
    <div class="metric"><span>RSI 14 · Momentum</span><b id="rsi">—</b></div>
+   <div class="metric"><span>Bollinger Bands 20,2 · Upper</span><b id="bbUpper">—</b></div>
+   <div class="metric"><span>Bollinger Bands 20,2 · Middle</span><b id="bbMiddle">—</b></div>
+   <div class="metric"><span>Bollinger Bands 20,2 · Lower</span><b id="bbLower">—</b></div>
   </div>
-  <p class="small">Hanya dua indikator ditampilkan: EMA 50 untuk arah tren dan RSI 14 untuk kekuatan momentum. Level Stop Loss dihitung dari swing harga, bukan indikator tambahan.</p>
+  <p class="small">Indikator: EMA 50 untuk arah tren, RSI 14 untuk momentum, dan Bollinger Bands (20,2) untuk melihat volatilitas serta posisi harga relatif terhadap pita atas, tengah, dan bawah. Bollinger Bands ditampilkan pada grafik dan tidak menjadi sinyal entry otomatis.</p>
  </section>
 
  <section class="panel">
@@ -87,7 +90,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
 <script>
 (() => {
  const $ = id => document.getElementById(id);
- const state = {ws:null, connected:false, symbol:'', candles:[], lastTickAt:0, lastPrice:null, timer:null, chart:null, candleSeries:null, ema50Series:null, reconnecting:false, drawData:null};
+ const state = {ws:null, connected:false, symbol:'', candles:[], lastTickAt:0, lastPrice:null, timer:null, chart:null, candleSeries:null, ema50Series:null, bbUpperSeries:null, bbMiddleSeries:null, bbLowerSeries:null, reconnecting:false, drawData:null};
  const fmt = n => Number.isFinite(n) ? n.toFixed(2) : '—';
  const timeFmt = t => new Date(t*1000).toLocaleString('id-ID',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'short'});
  function status(text,kind=''){ $('status').textContent=text; $('status').className='pill '+kind; }
@@ -97,6 +100,9 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   state.chart=LightweightCharts.createChart($('chart'),{layout:{background:{color:'#121d2e'},textColor:'#aebdd0'},grid:{vertLines:{color:'#1e2d40'},horzLines:{color:'#1e2d40'}},rightPriceScale:{borderColor:'#2a3b52'},timeScale:{borderColor:'#2a3b52',timeVisible:true,secondsVisible:false},crosshair:{mode:1}});
   state.candleSeries=state.chart.addCandlestickSeries({upColor:'#21c77a',downColor:'#ff6374',borderVisible:false,wickUpColor:'#21c77a',wickDownColor:'#ff6374'});
   state.ema50Series=state.chart.addLineSeries({color:'#67a9ff',lineWidth:1});
+  state.bbUpperSeries=state.chart.addLineSeries({color:'#b58cff',lineWidth:1,lineStyle:2,lastValueVisible:false,priceLineVisible:false});
+  state.bbMiddleSeries=state.chart.addLineSeries({color:'#d1b3ff',lineWidth:1,lastValueVisible:false,priceLineVisible:false});
+  state.bbLowerSeries=state.chart.addLineSeries({color:'#b58cff',lineWidth:1,lineStyle:2,lastValueVisible:false,priceLineVisible:false});
   new ResizeObserver(()=>{state.chart.applyOptions({width:$('chart').clientWidth});drawOverlay();}).observe($('chart'));
  }
  function send(obj){if(state.ws&&state.ws.readyState===WebSocket.OPEN)state.ws.send(JSON.stringify(obj));}
@@ -129,7 +135,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
  function selectSymbol(){
   const sym=$('symbol').value;if(!sym||!state.connected)return;
   state.symbol=sym;state.candles=[];state.lastTickAt=0;state.lastPrice=null;
-  state.candleSeries.setData([]);state.ema50Series.setData([]);state.drawData=null;drawOverlay();
+  state.candleSeries.setData([]);state.ema50Series.setData([]);state.bbUpperSeries.setData([]);state.bbMiddleSeries.setData([]);state.bbLowerSeries.setData([]);state.drawData=null;drawOverlay();
   const gran=Number($('timeframe').value);
   send({ticks_history:sym,adjust_start_time:1,count:500,end:'latest',granularity:gran,style:'candles'});
   send({ticks:sym,subscribe:1});
@@ -156,12 +162,14 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
  function rsi(values,p=14){let out=Array(values.length).fill(null);if(values.length<=p)return out;let gain=0,loss=0;for(let i=1;i<=p;i++){let d=values[i]-values[i-1];gain+=Math.max(d,0);loss+=Math.max(-d,0);}let ag=gain/p,al=loss/p;out[p]=al===0?100:100-100/(1+ag/al);for(let i=p+1;i<values.length;i++){let d=values[i]-values[i-1];ag=(ag*(p-1)+Math.max(d,0))/p;al=(al*(p-1)+Math.max(-d,0))/p;out[i]=al===0?100:100-100/(1+ag/al);}return out;}
  function atr(cs,p=14){let tr=cs.map((c,i)=>i===0?c.high-c.low:Math.max(c.high-c.low,Math.abs(c.high-cs[i-1].close),Math.abs(c.low-cs[i-1].close)));let out=Array(cs.length).fill(null);if(cs.length<=p)return out;let v=tr.slice(1,p+1).reduce((a,b)=>a+b,0)/p;out[p]=v;for(let i=p+1;i<cs.length;i++){v=(v*(p-1)+tr[i])/p;out[i]=v;}return out;}
  function lineData(vals){return vals.map((v,i)=>v==null?null:{time:state.candles[i].time,value:v}).filter(Boolean);}
+ function bollinger(values,period=20,multiplier=2){const mid=Array(values.length).fill(null),upper=Array(values.length).fill(null),lower=Array(values.length).fill(null);for(let i=period-1;i<values.length;i++){const slice=values.slice(i-period+1,i+1),mean=slice.reduce((a,b)=>a+b,0)/period,variance=slice.reduce((a,b)=>a+(b-mean)**2,0)/period,sd=Math.sqrt(variance);mid[i]=mean;upper[i]=mean+multiplier*sd;lower[i]=mean-multiplier*sd;}return {mid,upper,lower};}
  function renderAnalysis(){
   const cs=state.candles;if(!cs.length)return;
-  const closes=cs.map(c=>c.close),e50=ema(closes,50),rs=rsi(closes);
+  const closes=cs.map(c=>c.close),e50=ema(closes,50),rs=rsi(closes),bb=bollinger(closes,20,2);
   const i=cs.length-1,last=cs[i],v50=e50[i],vR=rs[i];
   state.ema50Series.setData(lineData(e50));
-  $('ema50').textContent=fmt(v50);$('rsi').textContent=fmt(vR);
+  state.bbUpperSeries.setData(lineData(bb.upper));state.bbMiddleSeries.setData(lineData(bb.mid));state.bbLowerSeries.setData(lineData(bb.lower));
+  $('ema50').textContent=fmt(v50);$('rsi').textContent=fmt(vR);$('bbUpper').textContent=fmt(bb.upper[i]);$('bbMiddle').textContent=fmt(bb.mid[i]);$('bbLower').textContent=fmt(bb.lower[i]);
   if(cs.length<120||v50==null||vR==null){setSignal('wait','AI lokal membutuhkan minimal 120 candle lengkap untuk belajar.');clearPlan();return;}
   const age=state.lastTickAt?Date.now()-state.lastTickAt:Infinity;
   if(age>120000){setSignal('wait','Feed tick tidak baru atau market sedang tidak mengirim data.');clearPlan();return;}
