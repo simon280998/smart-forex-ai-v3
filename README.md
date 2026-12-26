@@ -20,9 +20,9 @@ Aplikasi memakai Deriv public WebSocket endpoint (tanpa autentikasi) untuk data 
 ## Catatan penting
 - Harga Deriv tidak sama persis dengan harga Exness Standard MT5. Bandingkan spread dan harga di Exness sebelum keputusan trading.
 - Ini bukan koneksi ke akun Exness/MT5. Tidak meminta password, token Exness, atau melakukan order.
-- `ai-engine.js` menjalankan model machine learning lokal (softmax classifier 3 kelas: BUY/WAIT/SELL). Model dilatih ulang dari candle historis Deriv di perangkat, bobot disimpan lokal per simbol/timeframe, dan inferensi tidak mengirim candle ke server AI.
-- Model membutuhkan minimal 120 candle; keputusan tetap WAIT bila model belum cukup yakin, data basi, atau Stop Loss valid tidak tersedia. Skor model belum dikalibrasi dan bukan probabilitas profit.
-- Ini adalah machine learning adaptif sederhana, bukan ChatGPT/LLM dan bukan model neural network besar. Model saat ini belajar dari timeframe yang sedang dipilih, belum menggabungkan kelima timeframe secara serentak.
+- `ai-engine.js` menjalankan model machine learning lokal (softmax classifier 3 kelas: BUY/WAIT/SELL). Model dilatih ulang dari candle historis Deriv di perangkat dengan fitur M1 (momentum, EMA 8/21/50, RSI, ATR, Bollinger Bands), ditambah konteks tren/momentum/RSI M5 dan M15. Bobot disimpan lokal per simbol dan inferensi tidak mengirim candle ke server AI.
+- Model adaptif membutuhkan minimal 120 candle M1 dan 60 candle M5 serta M15. Keputusan tetap WAIT bila konfirmasi timeframe tidak selaras, model belum cukup yakin, feed basi, atau Stop Loss valid tidak tersedia. Skor softmax bukan probabilitas profit. Akurasi validasi adalah klasifikasi historis pada holdout berurutan, bukan win rate.
+- Ini adalah machine learning adaptif sederhana, bukan ChatGPT/LLM dan bukan model neural network besar. Model menggabungkan M1, M5, dan M15 secara serentak; chart dapat ditampilkan pada salah satu dari ketiga timeframe tersebut.
 - Ukuran kontrak XAUUSD untuk kalkulator lot harus diisi sesuai spesifikasi simbol Exness yang berlaku pada akunmu. Jangan menganggap nilai tertentu benar tanpa verifikasi.
 - Sinyal WAIT jika data tidak cukup atau feed stale (>120 detik).
 - Gunakan akun demo terlebih dahulu. Tidak menjanjikan profit.
