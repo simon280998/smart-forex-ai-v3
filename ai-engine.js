@@ -53,7 +53,7 @@
  function analyze(input,key,mode='intraday'){
   const m1=normalizeCandles(input?.m1).slice(0,-1),m5=normalizeCandles(input?.m5).slice(0,-1),m15=normalizeCandles(input?.m15).slice(0,-1),m60=normalizeCandles(input?.m60).slice(0,-1),m1440=normalizeCandles(input?.m1440).slice(0,-1);
   if(m1.length<MIN.m1||m5.length<MIN.m5||m15.length<MIN.m15||m60.length<MIN.m60||m1440.length<MIN.m1440)return {status:'training',reason:'Pemanasan data: perlu minimal 240 candle M1, 60 M5, 20 M15, 20 H1, dan 10 D1.',samples:0};
-  const latest=m1[m1.length-1].time,cacheKey=key+'|'+latest;if(results.has(cacheKey))return results.get(cacheKey);
+  const latest=m1[m1.length-1].time,cacheKey=key+'|'+mode+'|'+latest;if(results.has(cacheKey))return results.get(cacheKey);
   const a1=indicators(m1),a5=indicators(m5),a15=indicators(m15),a60=indicators(m60),a1440=indicators(m1440),i=m1.length-1,j5=at(m5,m1[i].time,300),j15=at(m15,m1[i].time,900),j60=at(m60,m1[i].time,3600),j1440=at(m1440,m1[i].time,86400);
   if(i<55||j5<20||j15<10||j60<10||j1440<5||!a1.a[i])return {status:'training',reason:'Menunggu candle tertutup dan konteks M5/M15/H1/D1 terbentuk.',samples:0};
   let model=load(key);
