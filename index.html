@@ -127,7 +127,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
  function disconnect(show=true){if(state.timer)clearInterval(state.timer);if(state.ws){state.ws.onclose=null;state.ws.close();}state.ws=null;state.connected=false;$('connectBtn').disabled=false;$('disconnectBtn').disabled=true;if(show)status('Diputuskan');}
  function marketTitle(m){
   const labels={forex:'Forex',commodities:'Komoditas',indices:'Indeks saham',stocks:'Saham',cryptocurrency:'Kripto',crypto:'Kripto',synthetic_index:'Indeks sintetis',derived:'Indeks sintetis',basket_index:'Basket indeks'};
-  return labels[String(m||'').toLowerCase()]||String(m||'Market lain').replace(/_/g,' ').replace(/\\b\\w/g,c=>c.toUpperCase());
+  return labels[String(m||'').toLowerCase()]||String(m||'Market lain').replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
  }
  function renderSymbolOptions(preferred){
   const sel=$('symbol'),query=($('marketSearch').value||'').trim().toLowerCase(),previous=preferred||sel.value;
