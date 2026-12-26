@@ -1,7 +1,7 @@
 name: Adaptive AI checks
 on:
   push:
-    branches: [main, feat/multi-timeframe-h1-d1]
+    branches: [main, feat/multi-timeframe-h1-d1, feat/three-trading-modes]
   pull_request:
     branches: [main]
 jobs:
@@ -31,3 +31,15 @@ jobs:
           grep -q "function persistHistoryCache" index.html
           grep -q "function restoreHistoryCache" index.html
           grep -q "smart-forex-ai-v3-shell-12" sw.js
+
+      - name: Check three trading modes and persistent zones
+        run: |
+          grep -q 'data-mode="scalping"' index.html
+          grep -q 'data-mode="intraday"' index.html
+          grep -q 'data-mode="swing"' index.html
+          grep -q 'function makeModeSetup' index.html
+          grep -q 'function updateActiveModeZones' index.html
+          grep -q 'function selectModeLog' index.html
+          grep -q 'function persistModeStore' index.html
+          grep -q 'Grafik candlestick · M1' index.html
+          grep -q 'smart-forex-ai-v3-shell-13' sw.js
