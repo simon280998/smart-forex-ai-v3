@@ -53,7 +53,8 @@ public class ApkUpdaterPlugin extends Plugin {
             getActivity().startActivity(settings);
             call.reject("Izinkan pemasangan aplikasi dari sumber ini, lalu tekan Update lagi."); return;
         }
-        saveCall(call);\n        executor.execute(() -> {
+        saveCall(call);
+        executor.execute(() -> {
             File apk = null; HttpURLConnection connection = null;
             try {
                 File folder = new File(getContext().getCacheDir(), "updates");
