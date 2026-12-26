@@ -187,7 +187,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
  function requestNextHistory(granOverride,endOverride,countOverride){
   if(!state.connected||!state.symbol)return;
   const gran=granOverride||state.historyQueue.shift();
-  if(!gran){state.historyActive=null;$('chartInfo').textContent='Riwayat selesai · M1 '+state.mtfCandles[60].length+'/'+state.historyTargets[60]+' · M5 '+state.mtfCandles[300].length+'/'+state.historyTargets[300]+' · M15 '+state.mtfCandles[900].length+'/'+state.historyTargets[900]+' · H1 '+state.mtfCandles[3600].length+'/'+state.historyTargets[3600]+' · D1 '+state.mtfCandles[86400].length+'/'+state.historyTargets[86400]';renderAnalysis();return;}
+  if(!gran){state.historyActive=null;$('chartInfo').textContent='Riwayat selesai · M1 '+state.mtfCandles[60].length+'/'+state.historyTargets[60]+' · M5 '+state.mtfCandles[300].length+'/'+state.historyTargets[300]+' · M15 '+state.mtfCandles[900].length+'/'+state.historyTargets[900]+' · H1 '+state.mtfCandles[3600].length+'/'+state.historyTargets[3600]+' · D1 '+state.mtfCandles[86400].length+'/'+state.historyTargets[86400];renderAnalysis();return;}
   const req=++state.historySeq,remaining=Math.max(0,state.historyTargets[gran]-state.mtfCandles[gran].length),count=Math.min(1000,Math.max(100,countOverride??remaining)),end=endOverride||'latest';
   state.historyReqs[req]={gran,count,end};state.historyActive=req;
   send({ticks_history:state.symbol,adjust_start_time:1,count,end,granularity:gran,style:'candles',req_id:req});
