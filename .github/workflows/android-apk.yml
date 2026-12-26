@@ -93,13 +93,33 @@ jobs:
           p.write_text(s)
           PY
 
+      - name: Cache Gradle dependencies
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
       - name: Build signed release APK
         working-directory: android
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew assembleRelease
+        run: |
+          # Maven Central can temporarily rate-limit GitHub-hosted runners (HTTP 429).
+          # Retry with increasing delays while preserving the original build failure.
+          for attempt in 1 2 3 4; do
+            echo "Gradle build attempt ${attempt}/4"
+            if ./gradlew --no-daemon assembleRelease; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 4 ]; then
+              delay=$((attempt * 30))
+              echo "Build failed; retrying in ${delay}s..."
+              sleep "$delay"
+            fi
+          done
+          echo "Gradle build failed after 4 attempts."
+          exit 1
 
       - name: Rename APK
         run: cp android/app/build/outputs/apk/release/app-release.apk Smart-Forex-AI-V3-release.apk
