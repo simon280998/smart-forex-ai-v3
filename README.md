@@ -20,7 +20,9 @@ Aplikasi memakai Deriv public WebSocket endpoint (tanpa autentikasi) untuk data 
 ## Catatan penting
 - Harga Deriv tidak sama persis dengan harga Exness Standard MT5. Bandingkan spread dan harga di Exness sebelum keputusan trading.
 - Ini bukan koneksi ke akun Exness/MT5. Tidak meminta password, token Exness, atau melakukan order.
-- Analisis teknikal dihitung otomatis secara lokal berdasarkan data market; tidak ada tombol analisis eksternal atau AI API otomatis.
+- `ai-engine.js` menjalankan model machine learning lokal (softmax classifier 3 kelas: BUY/WAIT/SELL). Model dilatih ulang dari candle historis Deriv di perangkat, bobot disimpan lokal per simbol/timeframe, dan inferensi tidak mengirim candle ke server AI.
+- Model membutuhkan minimal 120 candle; keputusan tetap WAIT bila model belum cukup yakin, data basi, atau Stop Loss valid tidak tersedia. Skor model belum dikalibrasi dan bukan probabilitas profit.
+- Ini adalah machine learning adaptif sederhana, bukan ChatGPT/LLM dan bukan model neural network besar. Model saat ini belajar dari timeframe yang sedang dipilih, belum menggabungkan kelima timeframe secara serentak.
 - Ukuran kontrak XAUUSD untuk kalkulator lot harus diisi sesuai spesifikasi simbol Exness yang berlaku pada akunmu. Jangan menganggap nilai tertentu benar tanpa verifikasi.
 - Sinyal WAIT jika data tidak cukup atau feed stale (>120 detik).
 - Gunakan akun demo terlebih dahulu. Tidak menjanjikan profit.
