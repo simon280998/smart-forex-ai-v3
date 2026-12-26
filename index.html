@@ -149,7 +149,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   if(!last||bucket>last.time){last={time:bucket,open:price,high:price,low:price,close:price};state.candles.push(last);}
   else if(bucket===last.time){last.high=Math.max(last.high,price);last.low=Math.min(last.low,price);last.close=price;}
   if(state.candles.length>700)state.candles=state.candles.slice(-700);
-  state.candleSeries.update(last);renderAnalysis();updateFeedAge();
+  state.candleSeries.update(last);renderAnalysis();drawOverlay();updateFeedAge();
  }
  function ema(values,period){let out=[];if(values.length<period)return out;const k=2/(period+1);let prev=values.slice(0,period).reduce((a,b)=>a+b,0)/period;for(let i=0;i<period-1;i++)out.push(null);out.push(prev);for(let i=period;i<values.length;i++){prev=values[i]*k+prev*(1-k);out.push(prev);}return out;}
  function rsi(values,p=14){let out=Array(values.length).fill(null);if(values.length<=p)return out;let gain=0,loss=0;for(let i=1;i<=p;i++){let d=values[i]-values[i-1];gain+=Math.max(d,0);loss+=Math.max(-d,0);}let ag=gain/p,al=loss/p;out[p]=al===0?100:100-100/(1+ag/al);for(let i=p+1;i<values.length;i++){let d=values[i]-values[i-1];ag=(ag*(p-1)+Math.max(d,0))/p;al=(al*(p-1)+Math.max(-d,0))/p;out[i]=al===0?100:100-100/(1+ag/al);}return out;}
@@ -203,6 +203,7 @@ function drawOverlay(){
  function line(price,color,label){const y=s.priceToCoordinate(price);if(y==null)return;ctx.save();ctx.strokeStyle=color;ctx.fillStyle=color;ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(Math.max(0,x1),y);ctx.lineTo(x2,y);ctx.stroke();ctx.setLineDash([]);ctx.font='11px system-ui';ctx.fillText(label+' '+fmt(price),Math.max(5,x2-125),Math.max(12,y-5));ctx.restore();}
  function zone(low,high,color,label,time){const y1=s.priceToCoordinate(high),y2=s.priceToCoordinate(low);if(y1==null||y2==null)return;const x=ts.timeToCoordinate(time),left=Math.max(0,x==null?x1:x),top=Math.min(y1,y2),height=Math.max(2,Math.abs(y2-y1));ctx.save();ctx.fillStyle=color;ctx.fillRect(left,top,Math.max(2,x2-left),height);ctx.strokeStyle=color;ctx.setLineDash([4,3]);ctx.strokeRect(left,top,Math.max(2,x2-left),height);ctx.fillStyle='#f3f6fb';ctx.font='11px system-ui';ctx.fillText(label,left+5,top+12);ctx.restore();}
  if(d.support)line(d.support.price,'#21c77a','SUPPORT');if(d.resistance)line(d.resistance.price,'#ff6374','RESISTANCE');if(d.bos)line(d.bos.price,'#ffc15c',d.bos.type);
+ if(d.entry!=null&&d.sl!=null&&d.tp!=null){zone(Math.min(d.entry,d.tp),Math.max(d.entry,d.tp),'rgba(33,199,122,.10)','TARGET ZONE',d.from);zone(Math.min(d.entry,d.sl),Math.max(d.entry,d.sl),'rgba(255,99,116,.10)','RISK ZONE',d.from);}
  if(d.fvg)zone(d.fvg.low,d.fvg.high,d.fvg.type==='BULL FVG'?'rgba(33,199,122,.20)':'rgba(255,99,116,.20)',d.fvg.type,d.fvg.time);
  if(d.entry!=null&&d.sl!=null&&d.tp!=null){line(d.entry,'#67a9ff','ENTRY');line(d.sl,'#ff6374','STOP LOSS');line(d.tp,'#21c77a','TAKE PROFIT');}
 }
