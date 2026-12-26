@@ -5,7 +5,7 @@
  */
 (function(){
  'use strict';
- const VERSION=2,HORIZON=3,DIM=16,EPOCHS=22,RATE=.025,L2=.001;
+ const VERSION=3,HORIZON=3,DIM=17,EPOCHS=22,RATE=.025,L2=.001;
  const models=new Map();
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
  const scale=(x,s)=>Math.tanh(x/s);
@@ -22,7 +22,7 @@
   const c=ind.c,a=Math.max(ind.atr[i],Math.abs(c[i])*.00001),ret=k=>i>=k?(c[i]-c[i-k])/a:0,bar=cs[i],range=Math.max(bar.high-bar.low,a*.05);
   return [scale(ret(1),2),scale(ret(3),3),scale(ret(5),4),scale(ret(10),5),scale(ret(20),7),
    scale(((ind.e8[i]||c[i])-(ind.e21[i]||c[i]))/a,2),scale(((ind.e21[i]||c[i])-(ind.e50[i]||c[i]))/a,3),
-   (ind.rsi[i]-50)/50,scale(a/Math.max(Math.abs(c[i]),1e-9)*1000,2),clamp((bar.close-bar.open)/range,-1,1)];
+   (ind.rsi[i]-50)/50,scale(a/Math.max(Math.abs(c[i]),1e-9)*1000,2),clamp((bar.close-bar.open)/range,-1,1),ind.bb[i]||0];
  }
  function contextFeatures(cs,ind,i){
   if(i<1||!ind.atr[i])return [0,0,0];
