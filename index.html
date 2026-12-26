@@ -54,6 +54,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
 
  <section class="panel">
   <div class="row between"><b>Analisis teknikal</b><span class="pill" id="feedAge">Feed: —</span></div>
+  <div class="grid" style="margin-top:10px"><div class="metric"><span>Konfirmasi M1</span><b id="mtfM1">Menunggu</b></div><div class="metric"><span>Konfirmasi M5</span><b id="mtfM5">Menunggu</b></div><div class="metric"><span>Arah M15</span><b id="mtfM15">Menunggu</b></div><div class="metric"><span>Kondisi pasar</span><b id="marketRegime">—</b></div></div>
   <div id="signal" class="signal wait" style="margin-top:10px">
    <strong id="signalText">WAIT</strong>
    <div id="signalReason" class="small" style="margin-top:5px">Hubungkan feed market untuk memulai analisis.</div>
@@ -182,10 +183,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   const epoch=Number(tick.epoch),price=Number(tick.quote);if(!Number.isFinite(epoch)||!Number.isFinite(price))return;
   state.lastTickAt=Date.now();state.lastPrice=price;
   $('price').textContent=price.toFixed(2);$('priceMeta').textContent='Deriv · '+state.symbol+' · '+timeFmt(epoch);
-  let selectedNewBar=false;[60,300,900].forEach(sec=>{const rows=state.mtfCandles[sec],bucket=Math.floor(epoch/sec)*sec;let last=rows[rows.length-1];const isNew=!last||bucket>last.time;if(isNew){last={time:bucket,open:price,high:price,low:price,close:price};rows.push(last);}if(rows.length>700)rows.splice(0,rows.length-700);if(sec===Number($('timeframe').value)){state.candles=rows;state.candleSeries.update(last);selectedNewBar=isNew;}});
-  /* live bars are aggregated for all three AI timeframes above */ const newBar=selectedNewBar; let last=state.candles[state.candles.length-1];
-  if(newBar&&last){}
-  else if(bucket===last.time){last.high=Math.max(last.high,price);last.low=Math.min(last.low,price);last.close=price;}
+  let selectedNewBar=false;[60,300,900].forEach(sec=>{const rows=state.mtfCandles[sec],bucket=Math.floor(epoch/sec)*sec;let last=rows[rows.length-1];const isNew=!last||bucket>last.time;if(isNew){last={time:bucket,open:price,high:price,low:price,close:price};rows.push(last);}else if(bucket===last.time){last.high=Math.max(last.high,price);last.low=Math.min(last.low,price);last.close=price;}if(rows.length>700)rows.splice(0,rows.length-700);if(sec===Number($('timeframe').value)){state.candles=rows;state.candleSeries.update(last);selectedNewBar=isNew;}});
   
   if(newBar&&state.autoScroll)centerLastCandle();renderAnalysis();drawOverlay();updateFeedAge();
  }
@@ -208,7 +206,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   const ai=window.SmartForexAI.analyze(state.mtfCandles,state.symbol);
   if(ai.status!=='ready'){setSignal('wait',ai.reason);clearPlan();return;}
   const p=ai.probabilities;$('mtfM1').textContent='Aktif · '+state.mtfCandles[60].length;$('mtfM5').textContent=ai.m5Bias>0?'Bullish':ai.m5Bias<0?'Bearish':'Netral';$('mtfM15').textContent=ai.m15Bias>0?'Bullish':ai.m15Bias<0?'Bearish':'Netral';$('marketRegime').textContent=ai.regime||'—';
-  const scores='Skor model: BUY '+(p.buy*100).toFixed(1)+'% · SELL '+(p.sell*100).toFixed(1)+'% · WAIT '+(p.wait*100).toFixed(1)+'%.';
+  const scores='Skor model: BUY '+(p.buy*100).toFixed(1)+'% · SELL '+(p.sell*100).toFixed(1)+'% · WAIT '+(p.wait*100).toFixed(1)+'%. Validasi historis: '+(ai.validationAccuracy==null?'belum tersedia':(ai.validationAccuracy*100).toFixed(1)+'% dari '+ai.validationCount+' sampel)';
   const dir=ai.decision.toLowerCase();
   if(dir==='wait'){setSignal('wait',ai.reason+' '+scores+' Sampel belajar: '+ai.samples+'.');clearPlan();return;}
   const entry=last.close,sw=cs.slice(-10);
