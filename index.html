@@ -166,7 +166,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
  function selectSymbol(){
   const sym=$('symbol').value;if(!sym||!state.connected)return;
   if(state.symbol)send({forget_all:'ticks'});
-  state.symbol=sym;state.lastForwardSignalTime=0;state.mtfCandles={60:[],300:[],900:[]};state.candles=state.mtfCandles[Number($('timeframe').value)]||[];state.historyReqs={};state.lastTickAt=0;state.lastPrice=null;
+  state.symbol=sym;state.lastForwardSignalTime=0;renderForward();clearPlan();state.mtfCandles={60:[],300:[],900:[]};state.candles=state.mtfCandles[Number($('timeframe').value)]||[];state.historyReqs={};state.lastTickAt=0;state.lastPrice=null;
   state.candleSeries.setData([]);state.ema50Series.setData([]);state.bbUpperSeries.setData([]);state.bbMiddleSeries.setData([]);state.bbLowerSeries.setData([]);state.drawData=null;drawOverlay();
   [60,300,900].forEach(gran=>{const req=gran+1000;state.historyReqs[req]=gran;send({ticks_history:sym,adjust_start_time:1,count:500,end:'latest',granularity:gran,style:'candles',req_id:req});});
   
@@ -210,7 +210,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   const dir=ai.decision.toLowerCase();
   if(dir==='wait'){setSignal('wait',ai.reason+' '+scores+' Sampel belajar: '+ai.samples+'.');clearPlan();return;}
   const closedM1=state.mtfCandles[60].slice(0,-1);const lastM1=closedM1[closedM1.length-1];if(!lastM1){setSignal('wait','Menunggu candle M1 selesai.');clearPlan();return;}const entry=lastM1.close,sw=closedM1.slice(-10);
-  const stop=dir==='buy'?Math.min(...sw.map(c=>c.low)):Math.max(...sw.map(c=>c.high));
+  const m1Atr=atr(closedM1).slice(-1)[0]||0;const buffer=m1Atr*.15;const stop=dir==='buy'?Math.min(...sw.map(c=>c.low))-buffer:Math.max(...sw.map(c=>c.high))+buffer;
   const distance=Math.abs(entry-stop);
   if(!(distance>0&&Number.isFinite(distance))){setSignal('wait','AI mendeteksi arah, tetapi swing belum menyediakan Stop Loss valid. Tidak ada rencana entry.');clearPlan();return;}
   const target=dir==='buy'?entry+1.5*distance:entry-1.5*distance;
@@ -245,8 +245,8 @@ function writeForward(d){try{localStorage.setItem(forwardKey(),JSON.stringify(d)
 function renderForward(){const d=readForward(),done=d.wins+d.losses;$('perfWins').textContent=d.wins;$('perfLosses').textContent=d.losses;$('perfOpen').textContent=d.pending.length;$('perfWinRate').textContent=done?(100*d.wins/done).toFixed(1)+'%':'—';$('perfNote').textContent='Selesai: '+done+' · Kedaluwarsa: '+d.expired+' · Simulasi memakai candle M1 Deriv; jika TP dan SL tersentuh dalam candle yang sama, dihitung SL (konservatif).';}
 function recordForwardSignal(t){if(!t||!t.time||state.lastForwardSignalTime===t.time)return;state.lastForwardSignalTime=t.time;const d=readForward();if(!d.pending.some(x=>x.time===t.time)){d.pending.push({...t,bars:0});if(d.pending.length>100)d.pending=d.pending.slice(-100);writeForward(d);}}
 function settleForwardTrade(c){if(!c)return;const d=readForward();let changed=false;d.pending=d.pending.filter(t=>{if(c.time<=t.time)return true;t.bars=(t.bars||0)+1;const sl=t.side==='buy'?c.low<=t.sl:c.high>=t.sl,tp=t.side==='buy'?c.high>=t.tp:c.low<=t.tp;if(sl&&tp){d.losses++;changed=true;return false;}if(sl){d.losses++;changed=true;return false;}if(tp){d.wins++;changed=true;return false;}if(t.bars>=20){d.expired++;changed=true;return false;}return true;});if(changed)writeForward(d);}
-function clearPlan(){['entry','sl','tp','riskDistance'].forEach(id=>$(id).textContent='—');}
- function updateFeedAge(){if(!state.lastTickAt){$('feedAge').textContent='Feed: —';return;}const sec=Math.floor((Date.now()-state.lastTickAt)/1000);$('feedAge').textContent='Update '+sec+' dtk lalu';if(sec>120){status('Feed stale · WAIT','bad');setSignal('wait','Feed harga tidak diperbarui lebih dari 120 detik.');}}
+function clearPlan(){['entry','sl','tp','riskDistance'].forEach(id=>$(id).textContent='—');state.drawData=null;drawOverlay();}
+ function updateFeedAge(){if(!state.lastTickAt){$('feedAge').textContent='Feed: —';return;}const sec=Math.floor((Date.now()-state.lastTickAt)/1000);$('feedAge').textContent='Update '+sec+' dtk lalu';if(sec>120){status('Feed stale · WAIT','bad');setSignal('wait','Feed harga tidak diperbarui lebih dari 120 detik.');clearPlan();}}
  $('connectBtn').onclick=connect;$('disconnectBtn').onclick=()=>disconnect();$('autoScrollBtn').onclick=()=>{state.autoScroll=!state.autoScroll;$('autoScrollBtn').textContent=state.autoScroll?'Auto gulir: Aktif':'Auto gulir ke candle terakhir';$('autoScrollBtn').setAttribute('aria-pressed',String(state.autoScroll));if(state.autoScroll)centerLastCandle();};$('symbol').onchange=selectSymbol;$('marketSearch').oninput=()=>{const current=$('symbol').value;renderSymbolOptions(current);if($('symbol').value!==current)selectSymbol();};$('timeframe').onchange=()=>{if(state.symbol){state.candles=state.mtfCandles[Number($('timeframe').value)]||[];state.candleSeries.setData(state.candles);state.drawData=null;drawOverlay();renderAnalysis();if(state.autoScroll)centerLastCandle();}};
  async function runManualAnalysis(){
   const btn=$('analyzeBtn');if(btn.disabled)return;
