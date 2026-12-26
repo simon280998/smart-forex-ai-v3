@@ -1,6 +1,6 @@
 /* Smart Forex AI V4 — adaptive hybrid ensemble, local-first.
  * Fast cached inference + bounded online learning; Deriv remains the price source.
- * Probabilities are calibrated directional scores, never guaranteed win rates.
+ * Output scores are not calibrated win probabilities or guaranteed win rates.
  */
 (function(){
  'use strict';
