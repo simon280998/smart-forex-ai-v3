@@ -30,7 +30,7 @@ jobs:
           grep -q "count=Math.min(1000,Math.max(100,countOverride??remaining))" index.html
           grep -q "function persistHistoryCache" index.html
           grep -q "function restoreHistoryCache" index.html
-          grep -q "smart-forex-ai-v3-shell-15" sw.js
+          grep -q "smart-forex-ai-v3-shell-16" sw.js
 
       - name: Check three trading modes and persistent zones
         run: |
@@ -51,4 +51,4 @@ jobs:
           grep -q 'evaluateAllModes();return;' index.html
           grep -q 'smart-forex-ai-v3-shell-16' sw.js
           grep -q 'Grafik candlestick · M1' index.html
-          grep -q 'smart-forex-ai-v3-shell-15' sw.js
+          grep -q 'smart-forex-ai-v3-shell-16' sw.js
