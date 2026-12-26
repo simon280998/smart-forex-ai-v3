@@ -101,7 +101,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
 <script>
 (() => {
  const $ = id => document.getElementById(id);
- const state = {ws:null, connected:false, symbol:'', marketSymbols:[], candles:[], mtfCandles:{60:[],300:[],900:[],3600:[],86400:[]}, historyReqs:{}, historyQueue:[], historyActive:null, historySeq:2000, historyTargets:{60:301,300:61,900:21,3600:61,86400:61}, lastTickAt:0, lastPrice:null, timer:null, chart:null, candleSeries:null, ema50Series:null, bbUpperSeries:null, bbMiddleSeries:null, bbLowerSeries:null, reconnecting:false, drawData:null, autoScroll:false, lastForwardSignalTime:0};
+ const state = {ws:null, connected:false, symbol:'', marketSymbols:[], candles:[], mtfCandles:{60:[],300:[],900:[],3600:[],86400:[]}, historyReqs:{}, historyQueue:[], historyActive:null, historySeq:2000, historyTargets:{60:301,300:61,900:61,3600:61,86400:61}, lastTickAt:0, lastPrice:null, timer:null, chart:null, candleSeries:null, ema50Series:null, bbUpperSeries:null, bbMiddleSeries:null, bbLowerSeries:null, reconnecting:false, drawData:null, autoScroll:false, lastForwardSignalTime:0};
  const fmt = n => Number.isFinite(n) ? n.toFixed(2) : '—';
  const timeFmt = t => new Date(t*1000).toLocaleString('id-ID',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'short'});
  function status(text,kind=''){ $('status').textContent=text; $('status').className='pill '+kind; }
@@ -124,7 +124,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   state.ws=ws;
   ws.onopen=()=>{state.connected=true;status('Terhubung · mencari simbol','ok');$('disconnectBtn').disabled=false;$('connectBtn').disabled=false;send({active_symbols:'full'});state.timer=setInterval(()=>{send({ping:1});updateFeedAge();},30000);};
   ws.onmessage=e=>{let d;try{d=JSON.parse(e.data)}catch{return}
-   if(d.error){const rid=Number(d.req_id??d.echo_req?.req_id),failed=state.historyReqs[rid];if(failed){delete state.historyReqs[rid];state.historyActive=null;const have=state.mtfCandles[failed.gran].length;status('Riwayat '+failed.gran+'s gagal','bad');$('chartInfo').textContent='Deriv menolak riwayat M'+(failed.gran/60)+': '+d.error.message+' · data diterima '+have+'/'+state.historyTargets[failed.gran];requestNextHistory();}else{status('API: '+d.error.message,'bad');$('chartInfo').textContent=d.error.message;}return;}
+   if(d.error){const rid=Number(d.req_id??d.echo_req?.req_id),failed=state.historyReqs[rid];if(failed){delete state.historyReqs[rid];state.historyActive=null;const have=state.mtfCandles[failed.gran].length;status('Riwayat '+(failed.gran===3600?'H1':failed.gran===86400?'D1':'M'+(failed.gran/60))+' gagal','bad');$('chartInfo').textContent='Deriv menolak riwayat M'+(failed.gran/60)+': '+d.error.message+' · data diterima '+have+'/'+state.historyTargets[failed.gran];requestNextHistory();}else{status('API: '+d.error.message,'bad');$('chartInfo').textContent=d.error.message;}return;}
    if(d.msg_type==='active_symbols'&&Array.isArray(d.active_symbols)){populateSymbols(d.active_symbols);}
    if(d.msg_type==='history'&&d.history){loadHistory(d.history,d.req_id);}
    if(d.msg_type==='candles'&&Array.isArray(d.candles)){loadHistory({candles:d.candles},d.req_id);}
@@ -184,7 +184,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
  function requestNextHistory(granOverride,endOverride,countOverride){
   if(!state.connected||!state.symbol)return;
   const gran=granOverride||state.historyQueue.shift();
-  if(!gran){state.historyActive=null;$('chartInfo').textContent='Riwayat selesai · M1 '+state.mtfCandles[60].length+'/240 · M5 '+state.mtfCandles[300].length+'/60 · M15 '+state.mtfCandles[900].length+'/20 · H1 '+state.mtfCandles[3600].length+'/20 · D1 '+state.mtfCandles[86400].length+'/10';renderAnalysis();return;}
+  if(!gran){state.historyActive=null;$('chartInfo').textContent='Riwayat selesai · M1 '+state.mtfCandles[60].length+'/240 · M5 '+state.mtfCandles[300].length+'/60 · M15 '+state.mtfCandles[900].length+'/61 · H1 '+state.mtfCandles[3600].length+'/61 · D1 '+state.mtfCandles[86400].length+'/61';renderAnalysis();return;}
   const req=++state.historySeq,count=countOverride??state.historyTargets[gran],end=endOverride||'latest';
   state.historyReqs[req]={gran,count,end};state.historyActive=req;
   send({ticks_history:state.symbol,adjust_start_time:1,count,end,granularity:gran,style:'candles',req_id:req});
