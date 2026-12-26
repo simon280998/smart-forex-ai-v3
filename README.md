@@ -19,7 +19,7 @@ Aplikasi memakai Deriv public WebSocket endpoint (tanpa autentikasi) untuk data 
 
 ## Mesin AI adaptif (V4 engine)
 - Mesin lokal memakai hybrid ensemble: classifier online 3 kelas, momentum/price action, serta konteks tren M5/M15/H1/D1.
-- Target histori yang dimuat bertahap: 3.000 candle M1, 2.000 M5, 1.000 M15, 500 H1, dan 365 D1. Pengambilan dilakukan per halaman maksimum 1.000 candle agar permintaan tetap terkendali.
+- Target histori yang dimuat bertahap: 3.000 candle M1, 2.000 M5, 1.000 M15, 2.000 H1, dan 365 D1. Pengambilan dilakukan per halaman maksimum 1.000 candle agar permintaan tetap terkendali.
 - Histori disimpan lokal per simbol di perangkat dan digunakan kembali saat simbol dipilih; data terbaru tetap disegarkan dari Deriv. Cache dibatasi sesuai target plus buffer, dan kegagalan penyimpanan lokal tidak menghentikan analisis.
 - Syarat minimum pemanasan AI tetap 240 M1, 60 M5, 20 M15, 20 H1, dan 10 D1; target histori yang lebih besar memberi konteks dan sampel pembelajaran tambahan, bukan jaminan akurasi.
 - Inferensi di-cache per candle M1 tertutup; pembelajaran online hanya memproses sampel baru, bukan melatih ulang seluruh histori pada setiap tick. Bobot disimpan lokal per simbol.
