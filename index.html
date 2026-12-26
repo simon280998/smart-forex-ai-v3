@@ -168,7 +168,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   if(state.symbol)send({forget_all:'ticks'});
   state.symbol=sym;state.lastForwardSignalTime=0;renderForward();clearPlan();state.mtfCandles={60:[],300:[],900:[]};state.candles=state.mtfCandles[Number($('timeframe').value)]||[];state.historyReqs={};state.lastTickAt=0;state.lastPrice=null;
   state.candleSeries.setData([]);state.ema50Series.setData([]);state.bbUpperSeries.setData([]);state.bbMiddleSeries.setData([]);state.bbLowerSeries.setData([]);state.drawData=null;drawOverlay();
-  [60,300,900].forEach(gran=>{const req=gran+1000;state.historyReqs[req]=gran;send({ticks_history:sym,adjust_start_time:1,count:gran===60?1800:gran===300?400:120,end:'latest',gran,style:'candles',req_id:req});});
+  [60,300,900].forEach(gran=>{const req=gran+1000;state.historyReqs[req]=gran;send({ticks_history:sym,adjust_start_time:1,count:gran===60?1800:gran===300?400:120,end:'latest',granularity:gran,style:'candles',req_id:req});});
   
   send({ticks:sym,subscribe:1});
   $('chartInfo').textContent='Memuat candle '+$('timeframe').selectedOptions[0].text+'…';
