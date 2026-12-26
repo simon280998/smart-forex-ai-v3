@@ -5,7 +5,7 @@
  */
 (function(){
  'use strict';
- const VERSION=3,HORIZON=3,DIM=17,EPOCHS=22,RATE=.025,L2=.001;
+ const VERSION=4,HORIZON=3,DIM=17,EPOCHS=22,RATE=.025,L2=.001;
  const models=new Map();
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
  const scale=(x,s)=>Math.tanh(x/s);
@@ -72,16 +72,24 @@
   if(!model)return {status:'training',reason:'Sampel historis M1/M5/M15 belum cukup untuk melatih model.',samples:set.length};
   const a1=indicators(m1),a5=indicators(m5),a15=indicators(m15),i=m1.length-1,j5=atOrBefore(m5,m1[i].time,300),j15=atOrBefore(m15,m1[i].time,900);
   if(i<55||j5<50||j15<50||!a1.atr[i])return {status:'training',reason:'Menunggu candle lengkap pada ketiga timeframe.',samples:model.samples};
-  const p=predict(model.weights,[1,...baseFeatures(m1,a1,i),...contextFeatures(m5,a5,j5),...contextFeatures(m15,a15,j15)]);
-  const ranked=p.map((v,k)=>({v,k})).sort((a,b)=>b.v-a.v),top=ranked[0],margin=top.v-ranked[1].v;
-  const m5Bias=contextFeatures(m5,a5,j5)[0],m15Bias=contextFeatures(m15,a15,j15)[0];
-  const align=top.k===2?(m5Bias>-.15&&m15Bias>-.15):top.k===0?(m5Bias<.15&&m15Bias<.15):false;
+  const raw=predict(model.weights,[1,...baseFeatures(m1,a1,i),...contextFeatures(m5,a5,j5),...contextFeatures(m15,a15,j15)]);
+  const f=baseFeatures(m1,a1,i),c5=contextFeatures(m5,a5,j5),c15=contextFeatures(m15,a15,j15);
+  const m5Bias=c5[0],m15Bias=c15[0];
+  // Blend learned probabilities with live price-action evidence. This reduces
+  // excessive WAITs without treating a directional score as a win probability.
+  const evidence=clamp(.24*f[0]+.19*f[1]+.13*f[2]+.10*f[5]+.10*f[6]+.10*m5Bias+.08*m15Bias+.06*f[7],-1,1);
+  const techBuy=1/(1+Math.exp(-3.2*evidence));
+  let buy=.55*raw[2]+.45*techBuy,sell=.55*raw[0]+.45*(1-techBuy);
+  let wait=.70*raw[1]+.30*(1-Math.min(1,Math.abs(evidence)*1.35));
+  const total=buy+sell+wait||1;const probs={sell:sell/total,wait:wait/total,buy:buy/total};
+  const ranked=[{v:probs.sell,k:0},{v:probs.wait,k:1},{v:probs.buy,k:2}].sort((a,b)=>b.v-a.v),top=ranked[0],margin=top.v-ranked[1].v;
   const candidate=top.k===2?'BUY':top.k===0?'SELL':'WAIT';
-  const atrWindow=a1.atr.slice(Math.max(14,i-50),i+1).filter(v=>v>0).sort((a,b)=>a-b),medianAtr=atrWindow.length?atrWindow[Math.floor(atrWindow.length/2)]:a1.atr[i],volatilityRatio=medianAtr>0?a1.atr[i]/medianAtr:1,volatilityExtreme=volatilityRatio>2.5;
-  const confident=top.v>=.48&&margin>=.08&&top.k!==1&&align&&!volatilityExtreme;
+  const atrWindow=a1.atr.slice(Math.max(14,i-50),i+1).filter(v=>v>0).sort((a,b)=>a-b),medianAtr=atrWindow.length?atrWindow[Math.floor(atrWindow.length/2)]:a1.atr[i],volatilityRatio=medianAtr>0?a1.atr[i]/medianAtr:1,volatilityExtreme=volatilityRatio>3.2;
+  const opposing=(candidate==='BUY'&&m5Bias<-.45&&m15Bias<-.45)||(candidate==='SELL'&&m5Bias>.45&&m15Bias>.45);
+  const confident=top.k!==1&&top.v>=.415&&margin>=.035&&!opposing&&!volatilityExtreme;
   const decision=confident?candidate:'WAIT';
   const regime=Math.abs(m15Bias)>.35?'TREND KUAT':Math.abs(m15Bias)>.12?'TREND LEMAH':'SIDEWAYS / NETRAL';
-  return {status:'ready',decision,candidate,probabilities:{sell:p[0],wait:p[1],buy:p[2]},confidence:top.v,margin,m5Bias,m15Bias,alignment:align,regime,volatilityRatio,volatilityExtreme,samples:model.samples,validationAccuracy:model.validationAccuracy,validationCount:model.validationCount,reason:confident?'Sinyal '+candidate+' lolos skor model dan konfirmasi M5/M15.':volatilityExtreme?'Volatilitas M1 terlalu ekstrem dibanding rata-rata; WAIT.':!align?'Arah M1 belum didukung konfirmasi M5/M15; WAIT.':'Keyakinan model belum cukup; WAIT.',trainedAt:model.trainedAt};
+  return {status:'ready',decision,candidate,probabilities:probs,modelProbabilities:{sell:raw[0],wait:raw[1],buy:raw[2]},confidence:top.v,margin,evidence,m5Bias,m15Bias,alignment:!opposing,regime,volatilityRatio,volatilityExtreme,samples:model.samples,validationAccuracy:model.validationAccuracy,validationCount:model.validationCount,reason:confident?'Arah '+candidate+' didukung gabungan model terlatih dan momentum harga M1/M5/M15.':volatilityExtreme?'Volatilitas melonjak ekstrem; risiko eksekusi terlalu tinggi.':opposing?'M5 dan M15 sama-sama berlawanan kuat dengan sinyal M1.':'Bukti arah belum cukup kuat; tunggu setup berikutnya.',trainedAt:model.trainedAt};
  }
  window.SmartForexAI={analyze,version:VERSION};
 })();
