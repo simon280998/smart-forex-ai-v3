@@ -101,7 +101,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
 <script>
 (() => {
  const $ = id => document.getElementById(id);
- const state = {ws:null, connected:false, symbol:'', marketSymbols:[], candles:[], mtfCandles:{60:[],300:[],900:[],3600:[],86400:[]}, historyReqs:{}, historyQueue:[], historyActive:null, historySeq:2000, historyTargets:{60:301,300:61,900:61,3600:61,86400:61}, lastTickAt:0, lastPrice:null, timer:null, chart:null, candleSeries:null, ema50Series:null, bbUpperSeries:null, bbMiddleSeries:null, bbLowerSeries:null, reconnecting:false, drawData:null, autoScroll:false, lastForwardSignalTime:0};
+ const state = {ws:null, connected:false, symbol:'', marketSymbols:[], candles:[], mtfCandles:{60:[],300:[],900:[],3600:[],86400:[]}, historyReqs:{}, historyQueue:[], historyActive:null, historySeq:2000, historyTargets:{60:3000,300:2000,900:1000,3600:500,86400:365}, lastCacheSaveBars:0, lastTickAt:0, lastPrice:null, timer:null, chart:null, candleSeries:null, ema50Series:null, bbUpperSeries:null, bbMiddleSeries:null, bbLowerSeries:null, reconnecting:false, drawData:null, autoScroll:false, lastForwardSignalTime:0};
  const fmt = n => Number.isFinite(n) ? n.toFixed(2) : '—';
  const timeFmt = t => new Date(t*1000).toLocaleString('id-ID',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'short'});
  function status(text,kind=''){ $('status').textContent=text; $('status').className='pill '+kind; }
@@ -117,6 +117,9 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   new ResizeObserver(()=>{state.chart.applyOptions({width:$('chart').clientWidth});drawOverlay();}).observe($('chart'));
  }
  function centerLastCandle(){if(!state.chart||!state.candles.length)return;const lastIndex=state.candles.length-1;state.candleSeries.priceScale().applyOptions({autoScale:true});state.chart.timeScale().setVisibleLogicalRange({from:lastIndex-35,to:lastIndex+35});drawOverlay();}
+ function cacheKey(symbol){return 'sfa-history-v1-'+String(symbol).replace(/[^a-z0-9_-]/gi,'_');}
+ function persistHistoryCache(){if(!state.symbol)return;try{const data={version:1,savedAt:Date.now(),candles:{}};[60,300,900,3600,86400].forEach(sec=>{data.candles[sec]=state.mtfCandles[sec].slice(-state.historyTargets[sec]-100);});localStorage.setItem(cacheKey(state.symbol),JSON.stringify(data));}catch(error){console.warn('Riwayat lokal tidak dapat disimpan:',error&&error.message);}}
+ function restoreHistoryCache(){if(!state.symbol)return false;try{const data=JSON.parse(localStorage.getItem(cacheKey(state.symbol))||'null');if(data?.version!==1||!data.candles)return false;[60,300,900,3600,86400].forEach(sec=>{const rows=data.candles[sec];if(Array.isArray(rows))state.mtfCandles[sec]=rows.filter(x=>x&&[x.time,x.open,x.high,x.low,x.close].every(Number.isFinite)).slice(-state.historyTargets[sec]-100);});state.candles=state.mtfCandles[Number($('timeframe').value)]||[];if(state.candleSeries)state.candleSeries.setData(state.candles);$('chartInfo').textContent='Memakai cache lokal · M1 '+state.mtfCandles[60].length+' · M5 '+state.mtfCandles[300].length+' · M15 '+state.mtfCandles[900].length+' · H1 '+state.mtfCandles[3600].length+' · D1 '+state.mtfCandles[86400].length+' candle; menyegarkan data…';return true;}catch(error){console.warn('Cache riwayat tidak valid:',error&&error.message);return false;}}
  function send(obj){if(state.ws&&state.ws.readyState===WebSocket.OPEN)state.ws.send(JSON.stringify(obj));}
  function connect(){
   disconnect(false);status('Menghubungkan…');$('connectBtn').disabled=true;
@@ -174,9 +177,9 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
  function selectSymbol(){
   const sym=$('symbol').value;if(!sym||!state.connected)return;
   if(state.symbol)send({forget_all:'ticks'});
-  state.symbol=sym;state.lastForwardSignalTime=0;renderForward();clearPlan();state.mtfCandles={60:[],300:[],900:[],3600:[],86400:[]};state.candles=state.mtfCandles[Number($('timeframe').value)]||[];state.historyReqs={};state.lastTickAt=0;state.lastPrice=null;
+  state.symbol=sym;state.lastForwardSignalTime=0;renderForward();clearPlan();state.mtfCandles={60:[],300:[],900:[],3600:[],86400:[]};state.candles=state.mtfCandles[Number($('timeframe').value)]||[];state.historyReqs={};state.lastTickAt=0;state.lastPrice=null;state.lastCacheSaveBars=0;
   state.candleSeries.setData([]);state.ema50Series.setData([]);state.bbUpperSeries.setData([]);state.bbMiddleSeries.setData([]);state.bbLowerSeries.setData([]);state.drawData=null;drawOverlay();
-  state.historyQueue=[60,300,900,3600,86400];state.historyReqs={};state.historyActive=null;requestNextHistory();
+  state.historyQueue=[60,300,900,3600,86400];state.historyReqs={};state.historyActive=null;restoreHistoryCache();requestNextHistory();
   
   send({ticks:sym,subscribe:1});
   $('chartInfo').textContent='Memuat candle '+$('timeframe').selectedOptions[0].text+'…';
@@ -184,8 +187,8 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
  function requestNextHistory(granOverride,endOverride,countOverride){
   if(!state.connected||!state.symbol)return;
   const gran=granOverride||state.historyQueue.shift();
-  if(!gran){state.historyActive=null;$('chartInfo').textContent='Riwayat selesai · M1 '+state.mtfCandles[60].length+'/240 · M5 '+state.mtfCandles[300].length+'/60 · M15 '+state.mtfCandles[900].length+'/61 · H1 '+state.mtfCandles[3600].length+'/61 · D1 '+state.mtfCandles[86400].length+'/61';renderAnalysis();return;}
-  const req=++state.historySeq,count=countOverride??state.historyTargets[gran],end=endOverride||'latest';
+  if(!gran){state.historyActive=null;$('chartInfo').textContent='Riwayat selesai · M1 '+state.mtfCandles[60].length+'/'+state.historyTargets[60]+' · M5 '+state.mtfCandles[300].length+'/'+state.historyTargets[300]+' · M15 '+state.mtfCandles[900].length+'/'+state.historyTargets[900]+' · H1 '+state.mtfCandles[3600].length+'/'+state.historyTargets[3600]+' · D1 '+state.mtfCandles[86400].length+'/'+state.historyTargets[86400]';renderAnalysis();return;}
+  const req=++state.historySeq,remaining=Math.max(0,state.historyTargets[gran]-state.mtfCandles[gran].length),count=Math.min(1000,Math.max(100,countOverride??remaining)),end=endOverride||'latest';
   state.historyReqs[req]={gran,count,end};state.historyActive=req;
   send({ticks_history:state.symbol,adjust_start_time:1,count,end,granularity:gran,style:'candles',req_id:req});
  }
@@ -202,13 +205,13 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   if(gran===Number($('timeframe').value)){state.candleSeries.setData(state.candles);}
   if(state.mtfCandles[gran].length<target&&rows.length&&newCount>0&&Number.isFinite(oldest)&&oldest<oldestBefore){requestNextHistory(gran,String(oldest-1),target-state.mtfCandles[gran].length);}
   else requestNextHistory();
-  if(state.autoScroll)centerLastCandle();renderAnalysis();
+  persistHistoryCache();if(state.autoScroll)centerLastCandle();renderAnalysis();
  }
  function onTick(tick){
   const epoch=Number(tick.epoch),price=Number(tick.quote);if(!Number.isFinite(epoch)||!Number.isFinite(price))return;
   state.lastTickAt=Date.now();state.lastPrice=price;
   $('price').textContent=price.toFixed(2);$('priceMeta').textContent='Deriv · '+state.symbol+' · '+timeFmt(epoch);
-  let selectedNewBar=false,m1NewBar=false;[60,300,900,3600,86400].forEach(sec=>{const rows=state.mtfCandles[sec],bucket=Math.floor(epoch/sec)*sec;let last=rows[rows.length-1];const isNew=!last||bucket>last.time;if(isNew){last={time:bucket,open:price,high:price,low:price,close:price};rows.push(last);}else if(bucket===last.time){last.high=Math.max(last.high,price);last.low=Math.min(last.low,price);last.close=price;}const maxBars=sec===60?2000:700;if(rows.length>maxBars)rows.splice(0,rows.length-maxBars);if(sec===60&&isNew)m1NewBar=true;if(sec===Number($('timeframe').value)){state.candles=rows;state.candleSeries.update(last);selectedNewBar=isNew;}});if(m1NewBar&&state.mtfCandles[60].length>1)settleForwardTrade(state.mtfCandles[60][state.mtfCandles[60].length-2]);
+  let selectedNewBar=false,m1NewBar=false;[60,300,900,3600,86400].forEach(sec=>{const rows=state.mtfCandles[sec],bucket=Math.floor(epoch/sec)*sec;let last=rows[rows.length-1];const isNew=!last||bucket>last.time;if(isNew){last={time:bucket,open:price,high:price,low:price,close:price};rows.push(last);}else if(bucket===last.time){last.high=Math.max(last.high,price);last.low=Math.min(last.low,price);last.close=price;}const maxBars=state.historyTargets[sec]+100;if(rows.length>maxBars)rows.splice(0,rows.length-maxBars);if(sec===60&&isNew)m1NewBar=true;if(sec===Number($('timeframe').value)){state.candles=rows;state.candleSeries.update(last);selectedNewBar=isNew;}});if(m1NewBar&&state.mtfCandles[60].length>1){settleForwardTrade(state.mtfCandles[60][state.mtfCandles[60].length-2]);if(++state.lastCacheSaveBars>=10){persistHistoryCache();state.lastCacheSaveBars=0;}}
   
   if(selectedNewBar&&state.autoScroll)centerLastCandle();renderAnalysis();drawOverlay();updateFeedAge();
  }

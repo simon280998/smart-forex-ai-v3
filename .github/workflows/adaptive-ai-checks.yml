@@ -21,6 +21,13 @@ jobs:
           grep -q "window.SmartForexAI" ai-engine.js
           grep -q "window.SFNewsIntel" news-intel.js
           grep -q "news-intel.js" index.html
-          grep -q "historyTargets:{60:301,300:61,900:61,3600:61,86400:61}" index.html
+          grep -q "historyTargets:{60:3000,300:2000,900:1000,3600:500,86400:365}" index.html
           grep -q "m60:state.mtfCandles\[3600\],m1440:state.mtfCandles\[86400\]" index.html
           grep -q "MIN={m1:240,m5:60,m15:20,m60:20,m1440:10}" ai-engine.js
+
+      - name: Check historical paging and local cache
+        run: |
+          grep -q "count=Math.min(1000,Math.max(100,countOverride??remaining))" index.html
+          grep -q "function persistHistoryCache" index.html
+          grep -q "function restoreHistoryCache" index.html
+          grep -q "smart-forex-ai-v3-shell-12" sw.js
