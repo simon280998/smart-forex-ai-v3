@@ -47,13 +47,21 @@
  function analyze(input,key){
   const m1=(input?.m1||[]).slice(0,-1),m5=(input?.m5||[]).slice(0,-1),m15=(input?.m15||[]).slice(0,-1);
   if(m1.length<MIN.m1||m5.length<MIN.m5||m15.length<MIN.m15)return {status:'training',reason:'Pemanasan data: perlu minimal 240 candle M1, 60 M5, dan 20 M15.',samples:0};
+  const latest=m1[m1.length-1].time,cacheKey=key+'|'+latest;if(results.has(cacheKey))return results.get(cacheKey);
   const a1=indicators(m1),a5=indicators(m5),a15=indicators(m15),i=m1.length-1,j5=at(m5,m1[i].time,300),j15=at(m15,m1[i].time,900);
   if(i<55||j5<20||j15<10||!a1.a[i])return {status:'training',reason:'Menunggu indikator dan konteks timeframe terbentuk.',samples:0};
-  const latest=m1[i].time,cacheKey=key+'|'+latest;if(results.has(cacheKey))return results.get(cacheKey);const samples=makeSamples(m1,m5,m15);let model=load(key);
-  if(!model){model=trainInitial(samples);if(!model)return {status:'training',reason:'Sampel pembelajaran belum cukup; mengumpulkan data.',samples:samples.length};save(key,model);}
-  else if(latest>(model.lastInputTime||model.lastTrainedTime||0)){
-   const fresh=samples.filter(s=>s.time>model.lastTrainedTime);
-   fresh.slice(-80).forEach(s=>onlineUpdate(model,s));
+  let model=load(key);
+  if(!model){
+   const samples=makeSamples(m1,m5,m15);model=trainInitial(samples);
+   if(!model)return {status:'training',reason:'Sampel pembelajaran belum cukup; mengumpulkan data.',samples:samples.length};
+   model.lastTrainedTime=samples[samples.length-1]?.time||0;model.lastInputTime=latest;save(key,model);
+  }else if(latest>(model.lastInputTime||0)){
+   const si=m1.length-HORIZON-1,j5s=at(m5,m1[si]?.time||0,300),j15s=at(m15,m1[si]?.time||0,900);
+   if(si>=55&&j5s>=20&&j15s>=10&&a1.a[si]){
+    const move=(m1[si+HORIZON].close-m1[si].close)/Math.max(a1.a[si],1e-9),y=move>.32?2:move<-.32?0:1;
+    const sample={time:m1[si].time,x:[1,...feat(m1,a1,si),...context(a5,j5s),...context(a15,j15s),1],y};
+    if(sample.time>model.lastTrainedTime)onlineUpdate(model,sample);
+   }
   }
   const x=[1,...feat(m1,a1,i),...context(a5,j5),...context(a15,j15),1],raw=predict(model.w,x,model.temperature);
   const f=feat(m1,a1,i),c5=context(a5,j5),c15=context(a15,j15),evidence=clamp(.22*f[0]+.18*f[1]+.12*f[2]+.12*f[5]+.10*f[6]+.12*c5[0]+.10*c15[0]+.04*f[7],-1,1);
