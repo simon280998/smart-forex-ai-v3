@@ -208,13 +208,13 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   if(gran===Number($('timeframe').value)){state.candleSeries.setData(state.candles);}
   if(state.mtfCandles[gran].length<target&&rows.length&&newCount>0&&Number.isFinite(oldest)&&oldest<oldestBefore){requestNextHistory(gran,String(oldest-1),target-state.mtfCandles[gran].length);}
   else requestNextHistory();
-  persistHistoryCache();if(state.autoScroll)centerLastCandle();renderAnalysis();
+  persistHistoryCache();if(state.autoScroll)centerLastCandle();renderAnalysis();const selected=state.modeLogs.find(x=>x.id===state.selectedLogId);renderSelectedMode(selected||activeModeRecord()||latestModeRecord(),!!selected);
  }
  function onTick(tick){
   const epoch=Number(tick.epoch),price=Number(tick.quote);if(!Number.isFinite(epoch)||!Number.isFinite(price))return;
   state.lastTickAt=Date.now();state.lastPrice=price;updateActiveModeZones(price);
   $('price').textContent=price.toFixed(2);$('priceMeta').textContent='Deriv · '+state.symbol+' · '+timeFmt(epoch);
-  let selectedNewBar=false,m1NewBar=false;[60,300,900,3600,86400].forEach(sec=>{const rows=state.mtfCandles[sec],bucket=Math.floor(epoch/sec)*sec;let last=rows[rows.length-1];const isNew=!last||bucket>last.time;if(isNew){last={time:bucket,open:price,high:price,low:price,close:price};rows.push(last);}else if(bucket===last.time){last.high=Math.max(last.high,price);last.low=Math.min(last.low,price);last.close=price;}const maxBars=state.historyTargets[sec]+100;if(rows.length>maxBars)rows.splice(0,rows.length-maxBars);if(sec===60&&isNew)m1NewBar=true;if(sec===Number($('timeframe').value)){state.candles=rows;state.candleSeries.update(last);selectedNewBar=isNew;}});if(m1NewBar&&state.mtfCandles[60].length>1){settleForwardTrade(state.mtfCandles[60][state.mtfCandles[60].length-2]);if(++state.lastCacheSaveBars>=10){persistHistoryCache();state.lastCacheSaveBars=0;}evaluateAllModes();}
+  let selectedNewBar=false,m1NewBar=false;[60,300,900,3600,86400].forEach(sec=>{const rows=state.mtfCandles[sec],bucket=Math.floor(epoch/sec)*sec;let last=rows[rows.length-1];const isNew=!last||bucket>last.time;if(isNew){last={time:bucket,open:price,high:price,low:price,close:price};rows.push(last);}else if(bucket===last.time){last.high=Math.max(last.high,price);last.low=Math.min(last.low,price);last.close=price;}const maxBars=state.historyTargets[sec]+100;if(rows.length>maxBars)rows.splice(0,rows.length-maxBars);if(sec===60&&isNew)m1NewBar=true;if(sec===Number($('timeframe').value)){state.candles=rows;state.candleSeries.update(last);selectedNewBar=isNew;}});if(m1NewBar&&state.mtfCandles[60].length>1){settleForwardTrade(state.mtfCandles[60][state.mtfCandles[60].length-2]);if(++state.lastCacheSaveBars>=10){persistHistoryCache();state.lastCacheSaveBars=0;}renderAnalysis();evaluateAllModes();}
   
   if(selectedNewBar&&state.autoScroll)centerLastCandle();renderAnalysis();drawOverlay();updateFeedAge();
  }
