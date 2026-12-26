@@ -30,7 +30,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
 </head>
 <body>
 <header>
- <div><div class="brand">◈ SMART FOREX AI V3</div><div class="sub">ON-DEVICE MACHINE LEARNING · DERIV FEED</div></div>
+ <div><div class="brand">◈ SMART FOREX AI V3</div><div class="sub">ADAPTIVE HYBRID AI · DERIV FEED</div></div>
  <div class="header-actions"><div id="status" class="pill">Belum terhubung</div><div class="menu-wrap"><button id="menuToggle" class="secondary menu-toggle" aria-label="Buka menu" aria-expanded="false">⋮</button><div id="appMenu" class="menu-pop"><b>Menu aplikasi</b><button id="updateAppBtn" class="primary" style="margin-top:10px">↻ Update Aplikasi</button><span id="updateStatus" class="small menu-status">Periksa pembaruan versi aplikasi.</span></div></div></div>
 </header>
 <main>
@@ -69,6 +69,13 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   <p class="small">Indikator: EMA 50 untuk arah tren, RSI 14 untuk momentum, dan Bollinger Bands (20,2) untuk melihat volatilitas serta posisi harga relatif terhadap pita atas, tengah, dan bawah. Bollinger Bands ditampilkan pada grafik dan tidak menjadi sinyal entry otomatis.</p>
  </section>
 
+ <section class="panel wide" id="newsPanel">
+  <div class="row between"><b>NEWS INTELLIGENCE · GDELT</b><span class="pill" id="newsRisk">Memuat berita…</span></div>
+  <div class="small" id="newsSummary" style="margin-top:7px">Mengambil konteks berita global terkait emas, USD, suku bunga, dan inflasi. Berita hanya menjadi konteks risiko, bukan sinyal arah otomatis.</div>
+  <div id="newsItems" class="small" style="margin-top:8px;display:grid;gap:7px"></div>
+  <div class="small" id="newsUpdated" style="margin-top:8px">Sumber eksternal: GDELT DOC API · pembaruan berkala 5 menit.</div>
+ </section>
+
  <section class="panel">
   <b>Rencana trading (indikatif)</b>
   <table style="margin-top:8px">
@@ -87,13 +94,14 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   <p class="small">Aplikasi ini hanya membaca data publik. Tidak meminta password Exness/MT5, tidak menempatkan order, dan tidak menjamin profit. Analisis bersifat edukasi; verifikasi semua level di platform broker.</p>
  </section>
 </main>
-<footer>Chart engine: TradingView Lightweight Charts™ · Open-source Apache 2.0 · Data: Deriv public market feed · V3 prototype</footer>
+<footer>Chart engine: TradingView Lightweight Charts™ · Open-source Apache 2.0 · Data: Deriv public market feed · V3 · Adaptive Hybrid AI</footer>
 <script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
 <script src="./ai-engine.js"></script>
+<script src="./news-intel.js"></script>
 <script>
 (() => {
  const $ = id => document.getElementById(id);
- const state = {ws:null, connected:false, symbol:'', marketSymbols:[], candles:[], mtfCandles:{60:[],300:[],900:[]}, historyReqs:{}, historyQueue:[], historyActive:null, historySeq:2000, historyTargets:{60:901,300:161,900:61}, lastTickAt:0, lastPrice:null, timer:null, chart:null, candleSeries:null, ema50Series:null, bbUpperSeries:null, bbMiddleSeries:null, bbLowerSeries:null, reconnecting:false, drawData:null, autoScroll:false, lastForwardSignalTime:0};
+ const state = {ws:null, connected:false, symbol:'', marketSymbols:[], candles:[], mtfCandles:{60:[],300:[],900:[]}, historyReqs:{}, historyQueue:[], historyActive:null, historySeq:2000, historyTargets:{60:301,300:61,900:21}, lastTickAt:0, lastPrice:null, timer:null, chart:null, candleSeries:null, ema50Series:null, bbUpperSeries:null, bbMiddleSeries:null, bbLowerSeries:null, reconnecting:false, drawData:null, autoScroll:false, lastForwardSignalTime:0};
  const fmt = n => Number.isFinite(n) ? n.toFixed(2) : '—';
  const timeFmt = t => new Date(t*1000).toLocaleString('id-ID',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'short'});
  function status(text,kind=''){ $('status').textContent=text; $('status').className='pill '+kind; }
@@ -176,7 +184,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
  function requestNextHistory(granOverride,endOverride,countOverride){
   if(!state.connected||!state.symbol)return;
   const gran=granOverride||state.historyQueue.shift();
-  if(!gran){state.historyActive=null;$('chartInfo').textContent='Riwayat selesai · M1 '+state.mtfCandles[60].length+'/901 · M5 '+state.mtfCandles[300].length+'/161 · M15 '+state.mtfCandles[900].length+'/61';renderAnalysis();return;}
+  if(!gran){state.historyActive=null;$('chartInfo').textContent='Riwayat selesai · M1 '+state.mtfCandles[60].length+'/240 · M5 '+state.mtfCandles[300].length+'/60 · M15 '+state.mtfCandles[900].length+'/20';renderAnalysis();return;}
   const req=++state.historySeq,count=countOverride??state.historyTargets[gran],end=endOverride||'latest';
   state.historyReqs[req]={gran,count,end};state.historyActive=req;
   send({ticks_history:state.symbol,adjust_start_time:1,count,end,granularity:gran,style:'candles',req_id:req});
@@ -216,14 +224,14 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   state.ema50Series.setData(lineData(e50));
   state.bbUpperSeries.setData(lineData(bb.upper));state.bbMiddleSeries.setData(lineData(bb.mid));state.bbLowerSeries.setData(lineData(bb.lower));
   $('ema50').textContent=fmt(v50);$('rsi').textContent=fmt(vR);$('bbUpper').textContent=fmt(bb.upper[i]);$('bbMiddle').textContent=fmt(bb.mid[i]);$('bbLower').textContent=fmt(bb.lower[i]);
-  if(state.mtfCandles[60].length<901||state.mtfCandles[300].length<161||state.mtfCandles[900].length<61||v50==null||vR==null){setSignal('wait','AI adaptif membutuhkan minimal 900 candle M1, 160 candle M5, dan 60 candle M15.');clearPlan();$('mtfM1').textContent=state.mtfCandles[60].length+'/901';$('mtfM5').textContent=state.mtfCandles[300].length+'/161';$('mtfM15').textContent=state.mtfCandles[900].length+'/61';$('marketRegime').textContent='Belum cukup';return;}
+  if(state.mtfCandles[60].length<240||state.mtfCandles[300].length<60||state.mtfCandles[900].length<20||v50==null||vR==null){setSignal('wait','AI adaptif membutuhkan minimal 240 candle M1, 60 candle M5, dan 20 candle M15.');clearPlan();$('mtfM1').textContent=state.mtfCandles[60].length+'/240';$('mtfM5').textContent=state.mtfCandles[300].length+'/60';$('mtfM15').textContent=state.mtfCandles[900].length+'/20';$('marketRegime').textContent='Belum cukup';return;}
   const age=state.lastTickAt?Date.now()-state.lastTickAt:Infinity;
   if(age>120000){setSignal('wait','Feed tick tidak baru atau market sedang tidak mengirim data.');clearPlan();return;}
   if(!window.SmartForexAI){setSignal('wait','Mesin AI lokal belum berhasil dimuat.');clearPlan();return;}
   const ai=window.SmartForexAI.analyze({m1:state.mtfCandles[60],m5:state.mtfCandles[300],m15:state.mtfCandles[900]},state.symbol);
   if(ai.status!=='ready'){setSignal('wait',ai.reason);clearPlan();return;}
   const p=ai.probabilities;$('mtfM1').textContent='Aktif · '+state.mtfCandles[60].length;$('mtfM5').textContent=ai.m5Bias>0?'Bullish':ai.m5Bias<0?'Bearish':'Netral';$('mtfM15').textContent=ai.m15Bias>0?'Bullish':ai.m15Bias<0?'Bearish':'Netral';$('marketRegime').textContent=ai.regime||'—';
-  const scores='Konsensus arah: BUY '+(p.buy*100).toFixed(1)+'% · SELL '+(p.sell*100).toFixed(1)+'% · WAIT '+(p.wait*100).toFixed(1)+'%. Validasi historis: '+(ai.validationAccuracy==null?'belum tersedia':(ai.validationAccuracy*100).toFixed(1)+'% dari '+ai.validationCount+' sampel');
+  const scores='Ensemble: BUY '+(p.buy*100).toFixed(1)+'% · SELL '+(p.sell*100).toFixed(1)+'% · WAIT '+(p.wait*100).toFixed(1)+'%. Model: '+(ai.validationAccuracy==null?'validasi belum tersedia':(ai.validationAccuracy*100).toFixed(1)+'% akurasi klasifikasi holdout ('+ai.validationCount+' sampel)')+'. Regime: '+ai.regime+'. Update online: '+(ai.updates||0)+'. News context: '+(window.SFNewsIntel?window.SFNewsIntel.getStatus().risk:'UNKNOWN')+'.';
   const dir=ai.decision.toLowerCase();
   if(dir==='wait'){setSignal('wait',ai.reason+' '+scores+' Sampel belajar: '+ai.samples+'.');clearPlan();return;}
   const closedM1=state.mtfCandles[60].slice(0,-1);const lastM1=closedM1[closedM1.length-1];if(!lastM1){setSignal('wait','Menunggu candle M1 selesai.');clearPlan();return;}const entry=lastM1.close,sw=closedM1.slice(-10);
@@ -279,7 +287,18 @@ function clearPlan(){['entry','sl','tp','riskDistance'].forEach(id=>$(id).textCo
   }finally{btn.disabled=false;btn.textContent='ANALISA';}
  }
  $('analyzeBtn').onclick=runManualAnalysis;
- initChart();renderForward();
+ function renderNews(){
+  const n=window.SFNewsIntel?window.SFNewsIntel.getStatus():null;if(!n)return;
+  const badge=$('newsRisk'),summary=$('newsSummary'),list=$('newsItems'),updated=$('newsUpdated');
+  badge.textContent=n.status==='ready'?'RISIKO '+n.risk:n.status==='loading'?'Memuat berita…':'Berita tidak tersedia';
+  badge.className='pill '+(n.risk==='HIGH'?'bad':n.risk==='ELEVATED'?'':'ok');
+  summary.textContent=n.status==='ready'?'Ditemukan '+n.count+' berita relevan dalam 24 jam; '+n.highImpact+' judul memuat kata kunci peristiwa berdampak tinggi. Ini indikator pemantauan berita sederhana, bukan klasifikasi sentimen atau kalender ekonomi.':'Sumber berita belum tersedia: '+(n.error||'menunggu respons')+'. Analisis harga tetap berjalan tanpa berita.';
+  list.replaceChildren();
+  (n.articles||[]).slice(0,5).forEach(a=>{const link=document.createElement('a');link.href=a.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent=a.title+' · '+a.domain;link.style.color='#9fc5ff';list.appendChild(link);});
+  updated.textContent=n.updatedAt?'Pembaruan terakhir: '+new Date(n.updatedAt).toLocaleTimeString('id-ID')+' · GDELT DOC API':'Sumber eksternal: GDELT DOC API · pembaruan berkala 5 menit.';
+ }
+ window.addEventListener('sfa-news-update',renderNews);
+ initChart();renderForward();renderNews();
  if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 })();
 </script>

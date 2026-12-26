@@ -1,95 +1,79 @@
-/* Smart Forex AI V3 — adaptive multi-timeframe on-device ML.
- * M1 predicts short-horizon direction; closed M5/M15 candles provide regime context.
- * Three-class softmax classifier trained on chronological candle samples.
- * Local-only weights; no network calls and no claim of guaranteed profitability.
+/* Smart Forex AI V4 — adaptive hybrid ensemble, local-first.
+ * Fast cached inference + bounded online learning; Deriv remains the price source.
+ * Probabilities are calibrated directional scores, never guaranteed win rates.
  */
 (function(){
  'use strict';
- const VERSION=4,HORIZON=3,DIM=17,EPOCHS=22,RATE=.025,L2=.001;
- const models=new Map();
- const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
- const scale=(x,s)=>Math.tanh(x/s);
+ const VERSION=5, HORIZON=3, MIN={m1:240,m5:60,m15:20}, DIM=18, MAX_TRAIN=1400, EPOCHS=7;
+ const models=new Map(), results=new Map(), clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+ const tanh=(x,s)=>Math.tanh(x/Math.max(s,1e-9));
+ const keyFor=k=>'sfaiv4-hybrid-'+String(k).replace(/[^a-z0-9_-]/gi,'_');
  function indicators(cs){
-  const n=cs.length,c=cs.map(x=>x.close),e=p=>{const o=Array(n).fill(null);if(n<p)return o;let v=c.slice(0,p).reduce((a,b)=>a+b,0)/p;o[p-1]=v;const k=2/(p+1);for(let i=p;i<n;i++){v=c[i]*k+v*(1-k);o[i]=v;}return o;};
-  const e8=e(8),e21=e(21),e50=e(50),rsi=Array(n).fill(50),atr=Array(n).fill(0),bb=Array(n).fill(0);
-  if(n>14){let g=0,l=0;for(let i=1;i<=14;i++){const d=c[i]-c[i-1];g+=Math.max(0,d);l+=Math.max(0,-d);}let ag=g/14,al=l/14;rsi[14]=al===0?100:100-100/(1+ag/al);for(let i=15;i<n;i++){const d=c[i]-c[i-1];ag=(ag*13+Math.max(0,d))/14;al=(al*13+Math.max(0,-d))/14;rsi[i]=al===0?100:100-100/(1+ag/al);}}
-  const tr=cs.map((x,i)=>i?Math.max(x.high-x.low,Math.abs(x.high-c[i-1]),Math.abs(x.low-c[i-1])):x.high-x.low);
-  if(n>14){let v=tr.slice(1,15).reduce((a,b)=>a+b,0)/14;atr[14]=v;for(let i=15;i<n;i++){v=(v*13+tr[i])/14;atr[i]=v;}}
-  for(let i=19;i<n;i++){const a=c.slice(i-19,i+1),m=a.reduce((x,y)=>x+y,0)/20,sd=Math.sqrt(a.reduce((x,y)=>x+(y-m)**2,0)/20);bb[i]=sd?scale((c[i]-m)/sd,2):0;}
-  return {c,e8,e21,e50,rsi,atr,bb};
+  const n=cs.length,c=cs.map(x=>x.close),ema=p=>{const o=Array(n).fill(null);if(n<p)return o;let v=c.slice(0,p).reduce((a,b)=>a+b,0)/p;o[p-1]=v;const k=2/(p+1);for(let i=p;i<n;i++){v=c[i]*k+v*(1-k);o[i]=v;}return o;};
+  const e8=ema(8),e21=ema(21),e50=ema(50),r=Array(n).fill(50),a=Array(n).fill(0),bb=Array(n).fill(0),tr=cs.map((x,i)=>i?Math.max(x.high-x.low,Math.abs(x.high-c[i-1]),Math.abs(x.low-c[i-1])):x.high-x.low);
+  if(n>14){let g=0,l=0;for(let i=1;i<=14;i++){let d=c[i]-c[i-1];g+=Math.max(d,0);l+=Math.max(-d,0);}let ag=g/14,al=l/14;r[14]=al?100-100/(1+ag/al):100;for(let i=15;i<n;i++){let d=c[i]-c[i-1];ag=(ag*13+Math.max(d,0))/14;al=(al*13+Math.max(-d,0))/14;r[i]=al?100-100/(1+ag/al):100;}let av=tr.slice(1,15).reduce((x,y)=>x+y,0)/14;a[14]=av;for(let i=15;i<n;i++){av=(av*13+tr[i])/14;a[i]=av;}}
+  for(let i=19;i<n;i++){const z=c.slice(i-19,i+1),m=z.reduce((x,y)=>x+y,0)/20,sd=Math.sqrt(z.reduce((x,y)=>x+(y-m)**2,0)/20);bb[i]=sd?(c[i]-m)/(2*sd):0;}
+  return {c,e8,e21,e50,r,a,bb};
  }
- function baseFeatures(cs,ind,i){
-  const c=ind.c,a=Math.max(ind.atr[i],Math.abs(c[i])*.00001),ret=k=>i>=k?(c[i]-c[i-k])/a:0,bar=cs[i],range=Math.max(bar.high-bar.low,a*.05);
-  return [scale(ret(1),2),scale(ret(3),3),scale(ret(5),4),scale(ret(10),5),scale(ret(20),7),
-   scale(((ind.e8[i]||c[i])-(ind.e21[i]||c[i]))/a,2),scale(((ind.e21[i]||c[i])-(ind.e50[i]||c[i]))/a,3),
-   (ind.rsi[i]-50)/50,scale(a/Math.max(Math.abs(c[i]),1e-9)*1000,2),clamp((bar.close-bar.open)/range,-1,1),ind.bb[i]||0];
+ function feat(cs,z,i){
+  const c=z.c,a=Math.max(z.a[i]||0,Math.abs(c[i])*.00001),ret=k=>i>=k?(c[i]-c[i-k])/a:0,b=cs[i],range=Math.max(b.high-b.low,a*.05);
+  return [tanh(ret(1),2),tanh(ret(3),3),tanh(ret(5),4),tanh(ret(10),5),tanh(ret(20),7),tanh(((z.e8[i]||c[i])-(z.e21[i]||c[i]))/a,2),tanh(((z.e21[i]||c[i])-(z.e50[i]||c[i]))/a,3),(z.r[i]-50)/50,tanh((z.a[i]||a)/Math.max(Math.abs(c[i]),1e-8)*1000,2),clamp((b.close-b.open)/range,-1,1),z.bb[i]||0];
  }
- function contextFeatures(cs,ind,i){
-  if(i<1||!ind.atr[i])return [0,0,0];
-  const a=Math.max(ind.atr[i],Math.abs(ind.c[i])*.00001),trend=ind.e21[i]&&ind.e50[i]?scale((ind.e21[i]-ind.e50[i])/a,3):0;
-  const momentum=i>=3?scale((ind.c[i]-ind.c[i-3])/a,4):0;
-  return [trend,momentum,(ind.rsi[i]-50)/50];
- }
- function atOrBefore(cs,time,seconds){let lo=0,hi=cs.length-1,ans=-1;while(lo<=hi){const m=(lo+hi)>>1;if(cs[m].time+seconds<=time){ans=m;lo=m+1;}else hi=m-1;}return ans;}
- function softmax(z){const m=Math.max(...z),e=z.map(v=>Math.exp(clamp(v-m,-30,30))),s=e.reduce((a,b)=>a+b,0)||1;return e.map(v=>v/s);}
- function predict(w,x){return softmax(w.map(row=>row.reduce((s,v,j)=>s+v*x[j],0)));}
- function samplesFor(m1,m5,m15){
+ function context(z,i){if(i<1||!z.a[i])return [0,0,0];const a=Math.max(z.a[i],Math.abs(z.c[i])*.00001);return [tanh(((z.e21[i]||z.c[i])-(z.e50[i]||z.c[i]))/a,3),tanh((z.c[i]-z.c[Math.max(0,i-3)])/a,4),(z.r[i]-50)/50];}
+ function at(cs,time,sec){let lo=0,hi=cs.length-1,out=-1;while(lo<=hi){const m=(lo+hi)>>1;if(cs[m].time+sec<=time){out=m;lo=m+1;}else hi=m-1;}return out;}
+ function softmax(z,temp=1){const m=Math.max(...z),e=z.map(v=>Math.exp(clamp((v-m)/temp,-25,25))),s=e.reduce((a,b)=>a+b,0)||1;return e.map(v=>v/s);}
+ function predict(w,x,temp){return softmax(w.map(row=>row.reduce((s,v,j)=>s+v*x[j],0)),temp||1);}
+ function makeSamples(m1,m5,m15){
   const a1=indicators(m1),a5=indicators(m5),a15=indicators(m15),out=[];
-  for(let i=55;i<m1.length-HORIZON;i++){
-   if(!(a1.atr[i]>0))continue;
-   const j5=atOrBefore(m5,m1[i].time,300),j15=atOrBefore(m15,m1[i].time,900);
-   if(j5<50||j15<50)continue;
-   const move=(m1[i+HORIZON].close-m1[i].close)/a1.atr[i],y=move>.38?2:move<-.38?0:1;
-   out.push({x:[1,...baseFeatures(m1,a1,i),...contextFeatures(m5,a5,j5),...contextFeatures(m15,a15,j15)],y});
-  }
-  return out;
+  for(let i=55;i<m1.length-HORIZON;i++){if(!(a1.a[i]>0))continue;const j5=at(m5,m1[i].time,300),j15=at(m15,m1[i].time,900);if(j5<20||j15<10)continue;
+   const move=(m1[i+HORIZON].close-m1[i].close)/a1.a[i],y=move>.32?2:move<-.32?0:1;
+   out.push({x:[1,...feat(m1,a1,i),...context(a5,j5),...context(a15,j15),1],y,time:m1[i].time});
+  }return out.slice(-MAX_TRAIN);
  }
- function accuracy(w,set){if(!set.length)return null;let n=0;for(const s of set){const p=predict(w,s.x);if(p.indexOf(Math.max(...p))===s.y)n++;}return n/set.length;}
- function keyFor(k){return 'sfaiv3-mtf-model-'+String(k).replace(/[^a-z0-9_-]/gi,'_');}
- function train(set,key,lastTime){
-  if(set.length<60)return null;
-  const split=Math.max(40,Math.floor(set.length*.8)),trainSet=set.slice(0,Math.max(1,split-HORIZON)),testSet=set.slice(split);
+ function trainInitial(set){
+  if(set.length<50)return null;const split=Math.max(35,Math.floor(set.length*.82)),tr=set.slice(0,split),test=set.slice(split);
   let w=Array.from({length:3},()=>Array(DIM+1).fill(0));
-  for(let epoch=0;epoch<EPOCHS;epoch++)for(const s of trainSet){
-   const p=predict(w,s.x);
-   for(let k=0;k<3;k++){const err=p[k]-(k===s.y?1:0);for(let j=0;j<=DIM;j++)w[k][j]-=RATE*(err*s.x[j]+(j?L2*w[k][j]:0));}
-  }
-  const model={version:VERSION,weights:w,samples:set.length,trainedAt:Date.now(),lastTime,validationAccuracy:accuracy(w,testSet),validationCount:testSet.length};
-  models.set(key,model);try{localStorage.setItem(keyFor(key),JSON.stringify(model));}catch(_){}
-  return model;
+  for(let ep=0;ep<EPOCHS;ep++)for(const s of tr){const p=predict(w,s.x,1);for(let k=0;k<3;k++){const err=p[k]-(s.y===k?1:0);for(let j=0;j<=DIM;j++)w[k][j]-=.035*(err*s.x[j]+(j?.001*w[k][j]:0));}}
+  let correct=0,brier=0;for(const s of test){const p=predict(w,s.x,1.12);if(p.indexOf(Math.max(...p))===s.y)correct++;for(let k=0;k<3;k++)brier+=(p[k]-(s.y===k?1:0))**2;}
+  return {version:VERSION,w,lastTrainedTime:set[tr.length-1]?.time||0,samples:set.length,validationAccuracy:test.length?correct/test.length:null,validationCount:test.length,temperature:1.12,brier:test.length?brier/(test.length*3):null,calibrationCount:0,updates:0};
  }
- function load(key){
-  if(models.has(key))return models.get(key);
-  try{const m=JSON.parse(localStorage.getItem(keyFor(key))||'null');if(m&&m.version===VERSION&&m.weights?.length===3&&m.weights.every(r=>r.length===DIM+1)){models.set(key,m);return m;}}catch(_){}
-  return null;
+ function onlineUpdate(model,s){
+  const p=predict(model.w,s.x,1);for(let k=0;k<3;k++){const err=p[k]-(s.y===k?1:0);for(let j=0;j<=DIM;j++)model.w[k][j]-=.012*(err*s.x[j]+(j?.001*model.w[k][j]:0));}
+  model.lastTrainedTime=s.time;model.samples++;model.updates++;
  }
+ function load(key){if(models.has(key))return models.get(key);try{const m=JSON.parse(localStorage.getItem(keyFor(key))||'null');if(m?.version===VERSION&&m.w?.length===3&&m.w.every(r=>r.length===DIM+1)){models.set(key,m);return m;}}catch(_){}return null;}
+ function save(key,m){models.set(key,m);try{localStorage.setItem(keyFor(key),JSON.stringify(m));}catch(_){}}
+ function regime(cs,z,i){const a=Math.max(z.a[i]||0,1e-9),trend=Math.abs(((z.e21[i]||z.c[i])-(z.e50[i]||z.c[i]))/a),vol=z.a.slice(Math.max(14,i-50),i+1).filter(x=>x>0).sort((x,y)=>x-y),med=vol.length?vol[Math.floor(vol.length/2)]:a,vr=a/Math.max(med,1e-9);let name=trend>.8?'TRENDING':trend<.22?'RANGING':'TRANSITION';if(vr>2.4)name+=' · HIGH VOL';return {name,trend,volatilityRatio:vr};}
  function analyze(input,key){
-  const m1=(input&&input.m1||[]).slice(0,-1),m5=(input&&input.m5||[]).slice(0,-1),m15=(input&&input.m15||[]).slice(0,-1);
-  if(m1.length<900||m5.length<160||m15.length<60)return {status:'training',reason:'AI multi-timeframe membutuhkan minimal 900 candle M1, 160 candle M5, dan 60 candle M15.',samples:0};
-  const set=samplesFor(m1,m5,m15),latest=m1[m1.length-1].time;
+  const m1=(input?.m1||[]).slice(0,-1),m5=(input?.m5||[]).slice(0,-1),m15=(input?.m15||[]).slice(0,-1);
+  if(m1.length<MIN.m1||m5.length<MIN.m5||m15.length<MIN.m15)return {status:'training',reason:'Pemanasan data: perlu minimal 240 candle M1, 60 M5, dan 20 M15.',samples:0};
+  const latest=m1[m1.length-1].time,cacheKey=key+'|'+latest;if(results.has(cacheKey))return results.get(cacheKey);
+  const a1=indicators(m1),a5=indicators(m5),a15=indicators(m15),i=m1.length-1,j5=at(m5,m1[i].time,300),j15=at(m15,m1[i].time,900);
+  if(i<55||j5<20||j15<10||!a1.a[i])return {status:'training',reason:'Menunggu indikator dan konteks timeframe terbentuk.',samples:0};
   let model=load(key);
-  if(!model||model.lastTime!==latest)model=train(set,key,latest)||model;
-  if(!model)return {status:'training',reason:'Sampel historis M1/M5/M15 belum cukup untuk melatih model.',samples:set.length};
-  const a1=indicators(m1),a5=indicators(m5),a15=indicators(m15),i=m1.length-1,j5=atOrBefore(m5,m1[i].time,300),j15=atOrBefore(m15,m1[i].time,900);
-  if(i<55||j5<50||j15<50||!a1.atr[i])return {status:'training',reason:'Menunggu candle lengkap pada ketiga timeframe.',samples:model.samples};
-  const raw=predict(model.weights,[1,...baseFeatures(m1,a1,i),...contextFeatures(m5,a5,j5),...contextFeatures(m15,a15,j15)]);
-  const f=baseFeatures(m1,a1,i),c5=contextFeatures(m5,a5,j5),c15=contextFeatures(m15,a15,j15);
-  const m5Bias=c5[0],m15Bias=c15[0];
-  // Blend learned probabilities with live price-action evidence. This reduces
-  // excessive WAITs without treating a directional score as a win probability.
-  const evidence=clamp(.24*f[0]+.19*f[1]+.13*f[2]+.10*f[5]+.10*f[6]+.10*m5Bias+.08*m15Bias+.06*f[7],-1,1);
-  const techBuy=1/(1+Math.exp(-3.2*evidence));
-  let buy=.55*raw[2]+.45*techBuy,sell=.55*raw[0]+.45*(1-techBuy);
-  let wait=.70*raw[1]+.30*(1-Math.min(1,Math.abs(evidence)*1.35));
-  const total=buy+sell+wait||1;const probs={sell:sell/total,wait:wait/total,buy:buy/total};
-  const ranked=[{v:probs.sell,k:0},{v:probs.wait,k:1},{v:probs.buy,k:2}].sort((a,b)=>b.v-a.v),top=ranked[0],margin=top.v-ranked[1].v;
-  const candidate=top.k===2?'BUY':top.k===0?'SELL':'WAIT';
-  const atrWindow=a1.atr.slice(Math.max(14,i-50),i+1).filter(v=>v>0).sort((a,b)=>a-b),medianAtr=atrWindow.length?atrWindow[Math.floor(atrWindow.length/2)]:a1.atr[i],volatilityRatio=medianAtr>0?a1.atr[i]/medianAtr:1,volatilityExtreme=volatilityRatio>3.2;
-  const opposing=(candidate==='BUY'&&m5Bias<-.45&&m15Bias<-.45)||(candidate==='SELL'&&m5Bias>.45&&m15Bias>.45);
-  const confident=top.k!==1&&top.v>=.415&&margin>=.035&&!opposing&&!volatilityExtreme;
+  if(!model){
+   const samples=makeSamples(m1,m5,m15);model=trainInitial(samples);
+   if(!model)return {status:'training',reason:'Sampel pembelajaran belum cukup; mengumpulkan data.',samples:samples.length};
+   model.lastTrainedTime=samples[samples.length-1]?.time||0;model.lastInputTime=latest;save(key,model);
+  }else if(latest>(model.lastInputTime||0)){
+   const si=m1.length-HORIZON-1,j5s=at(m5,m1[si]?.time||0,300),j15s=at(m15,m1[si]?.time||0,900);
+   if(si>=55&&j5s>=20&&j15s>=10&&a1.a[si]){
+    const move=(m1[si+HORIZON].close-m1[si].close)/Math.max(a1.a[si],1e-9),y=move>.32?2:move<-.32?0:1;
+    const sample={time:m1[si].time,x:[1,...feat(m1,a1,si),...context(a5,j5s),...context(a15,j15s),1],y};
+    if(sample.time>model.lastTrainedTime)onlineUpdate(model,sample);
+   }
+  }
+  const x=[1,...feat(m1,a1,i),...context(a5,j5),...context(a15,j15),1],raw=predict(model.w,x,model.temperature);
+  const f=feat(m1,a1,i),c5=context(a5,j5),c15=context(a15,j15),evidence=clamp(.22*f[0]+.18*f[1]+.12*f[2]+.12*f[5]+.10*f[6]+.12*c5[0]+.10*c15[0]+.04*f[7],-1,1);
+  const heuristic=1/(1+Math.exp(-3.1*evidence)),trendScore=clamp(.5+.22*c5[0]+.18*c15[0],.05,.95);
+  let buy=.62*raw[2]+.25*heuristic+.13*trendScore,sell=.62*raw[0]+.25*(1-heuristic)+.13*(1-trendScore),wait=.72*raw[1]+.28*(1-Math.min(1,Math.abs(evidence)*1.25));
+  const total=buy+sell+wait||1;buy/=total;sell/=total;wait/=total;
+  const sorted=[buy,sell,wait].sort((a,b)=>b-a),top=sorted[0],margin=top-sorted[1],candidate=buy>sell?'BUY':'SELL';
+  const rg=regime(m1,a1,i),opposing=(candidate==='BUY'&&c5[0]<-.65&&c15[0]<-.65)||(candidate==='SELL'&&c5[0]>.65&&c15[0]>.65);
+  const extreme=rg.volatilityRatio>3.4,minimum=rg.name.startsWith('RANGING')?.49:.455;
+  const confident=top>=minimum&&margin>=.055&&!opposing&&!extreme&&Math.max(buy,sell)>wait;
   const decision=confident?candidate:'WAIT';
-  const regime=Math.abs(m15Bias)>.35?'TREND KUAT':Math.abs(m15Bias)>.12?'TREND LEMAH':'SIDEWAYS / NETRAL';
-  return {status:'ready',decision,candidate,probabilities:probs,modelProbabilities:{sell:raw[0],wait:raw[1],buy:raw[2]},confidence:top.v,margin,evidence,m5Bias,m15Bias,alignment:!opposing,regime,volatilityRatio,volatilityExtreme,samples:model.samples,validationAccuracy:model.validationAccuracy,validationCount:model.validationCount,reason:confident?'Arah '+candidate+' didukung gabungan model terlatih dan momentum harga M1/M5/M15.':volatilityExtreme?'Volatilitas melonjak ekstrem; risiko eksekusi terlalu tinggi.':opposing?'M5 dan M15 sama-sama berlawanan kuat dengan sinyal M1.':'Bukti arah belum cukup kuat; tunggu setup berikutnya.',trainedAt:model.trainedAt};
+  const result={status:'ready',decision,candidate,probabilities:{buy,sell,wait},modelProbabilities:{buy:raw[2],sell:raw[0],wait:raw[1]},confidence:top,margin,evidence,m5Bias:c5[0],m15Bias:c15[0],alignment:!opposing,regime:rg.name,volatilityRatio:rg.volatilityRatio,samples:model.samples,updates:model.updates,validationAccuracy:model.validationAccuracy,validationCount:model.validationCount,brier:model.brier,reason:confident?'Gabungan model adaptif, momentum M1, tren M5/M15, dan kondisi volatilitas mendukung '+candidate+'.':extreme?'Volatilitas ekstrem; risiko sinyal terlalu tinggi.':opposing?'Tren M5 dan M15 berlawanan kuat dengan kandidat arah.':'Keunggulan arah belum melewati ambang kualitas; menunggu lebih baik daripada memaksakan entry.',trainedAt:model.lastTrainedTime};model.lastInputTime=latest;save(key,model);results.set(cacheKey,result);if(results.size>8)results.delete(results.keys().next().value);return result;
  }
- window.SmartForexAI={analyze,version:VERSION};
+ window.SmartForexAI={analyze,version:VERSION,minimum:MIN};
 })();

@@ -17,11 +17,18 @@ Prototype aplikasi web/PWA untuk Android Chrome. Tidak memerlukan VPS dan tidak 
 
 Aplikasi memakai Deriv public WebSocket endpoint (tanpa autentikasi) untuk data market. App ID dan PAT tidak ditanam di halaman publik. Endpoint dan schema aktif dapat berubah; jika koneksi gagal, periksa dokumentasi resmi Deriv.
 
+## Mesin AI adaptif (V4 engine)
+- Mesin lokal memakai hybrid ensemble: classifier online 3 kelas, momentum/price action, serta konteks tren M5/M15.
+- Pemanasan awal diturunkan menjadi minimal 240 candle M1, 60 candle M5, dan 20 candle M15. Kualitas keputusan tetap bergantung pada jumlah sampel valid yang terbentuk.
+- Inferensi di-cache per candle M1 tertutup; pembelajaran online hanya memproses sampel baru, bukan melatih ulang seluruh histori pada setiap tick. Bobot disimpan lokal per simbol.
+- Deteksi regime mengelompokkan trending, ranging, transisi, dan volatilitas tinggi. Model menampilkan skor arah BUY/SELL/WAIT serta metrik validasi holdout; skor bukan probabilitas profit.
+- Data harga tetap berasal dari Deriv. Konteks berita eksternal diambil dari GDELT DOC API (tanpa API key), diperbarui setiap 5 menit, dan hanya ditampilkan sebagai pemantau headline/peristiwa; tidak mengubah arah BUY/SELL secara otomatis. Ini bukan kalender ekonomi terverifikasi atau analisis sentimen institusional. Jika sumber gagal, analisis harga tetap berjalan.
+
 ## Catatan penting
 - Harga Deriv tidak sama persis dengan harga Exness Standard MT5. Bandingkan spread dan harga di Exness sebelum keputusan trading.
 - Ini bukan koneksi ke akun Exness/MT5. Tidak meminta password, token Exness, atau melakukan order.
-- `ai-engine.js` menjalankan model machine learning lokal (softmax classifier 3 kelas: BUY/WAIT/SELL). Model dilatih ulang dari candle historis Deriv di perangkat dengan fitur M1 (momentum, EMA 8/21/50, RSI, ATR, Bollinger Bands), ditambah konteks tren/momentum/RSI M5 dan M15. Bobot disimpan lokal per simbol dan inferensi tidak mengirim candle ke server AI.
-- Model adaptif membutuhkan minimal 900 candle M1, 160 candle M5, dan 60 candle M15. Keputusan tetap WAIT bila konfirmasi timeframe tidak selaras, model belum cukup yakin, feed basi, atau Stop Loss valid tidak tersedia. Skor softmax bukan probabilitas profit. Akurasi validasi adalah klasifikasi historis pada holdout berurutan, bukan win rate.
+- `ai-engine.js` menjalankan model machine learning lokal (softmax classifier 3 kelas: BUY/WAIT/SELL). Model hybrid dilatih awal dari candle historis Deriv di perangkat dan diperbarui secara online dari sampel baru dengan fitur M1 (momentum, EMA 8/21/50, RSI, ATR, Bollinger Bands), ditambah konteks tren/momentum/RSI M5 dan M15. Bobot disimpan lokal per simbol dan inferensi tidak mengirim candle ke server AI.
+- Model adaptif membutuhkan minimal 240 candle M1, 60 candle M5, dan 20 candle M15. Keputusan tetap WAIT bila konfirmasi timeframe tidak selaras, model belum cukup yakin, feed basi, atau Stop Loss valid tidak tersedia. Skor softmax bukan probabilitas profit. Akurasi validasi adalah klasifikasi historis pada holdout berurutan, bukan win rate.
 - Ini adalah machine learning adaptif sederhana, bukan ChatGPT/LLM dan bukan model neural network besar. Model menggabungkan M1, M5, dan M15 secara serentak; chart dapat ditampilkan pada salah satu dari ketiga timeframe tersebut.
 - Ukuran kontrak XAUUSD untuk kalkulator lot harus diisi sesuai spesifikasi simbol Exness yang berlaku pada akunmu. Jangan menganggap nilai tertentu benar tanpa verifikasi.
 - Sinyal WAIT jika data tidak cukup atau feed stale (>120 detik).
