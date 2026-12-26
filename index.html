@@ -69,22 +69,10 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
    <tr><td>Stop Loss</td><td id="sl">—</td></tr>
    <tr><td>Take Profit (1.5R)</td><td id="tp">—</td></tr>
    <tr><td>Jarak risiko</td><td id="riskDistance">—</td></tr>
-   <tr><td>Estimasi lot</td><td id="lots">Isi parameter modal</td></tr>
-  </table>
+   </table>
   <div class="small" style="margin-top:8px">Level ini adalah kalkulasi teknikal, bukan instruksi otomatis untuk membuka posisi. Periksa spread, harga bid/ask, ukuran kontrak, dan aturan simbol di Exness.</div>
  </section>
 
- <section class="panel">
-  <details open>
-   <summary>Manajemen risiko & kalkulator lot</summary>
-   <div class="row">
-    <div class="field"><label>Modal akun (USD)</label><input id="balance" type="number" min="0" step="any" placeholder="Contoh: 100"></div>
-    <div class="field"><label>Risiko per transaksi (%)</label><input id="riskPct" type="number" min="0.1" max="5" step="0.1" value="1"></div>
-    <div class="field"><label>Ukuran kontrak (oz/lot)</label><input id="contractSize" type="number" min="0" step="any" placeholder="Verifikasi di Exness"></div>
-   </div>
-   <div class="small" style="margin-top:7px">Rumus perkiraan XAUUSD: lot = risiko USD ÷ (jarak SL dalam USD × ukuran kontrak oz/lot). Isi ukuran kontrak sesuai spesifikasi simbol Exness kamu; jangan mengandalkan nilai default yang belum diverifikasi.</div>
-  </details>
- </section>
 
 
  <section class="panel wide">
@@ -187,18 +175,10 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   if(!(distance>0&&Number.isFinite(distance))){setSignal('wait','Swing harga belum membentuk jarak Stop Loss yang valid.');clearPlan();return;}
   const target=dir==='buy'?entry+1.5*distance:entry-1.5*distance;
   $('entry').textContent=fmt(entry);$('sl').textContent=fmt(stop);$('tp').textContent=fmt(target);$('riskDistance').textContent=fmt(distance);
-  calcLot(distance);
  }
- function clearPlan(){['entry','sl','tp','riskDistance'].forEach(id=>$(id).textContent='—');$('lots').textContent='Menunggu sinyal valid';}
- function calcLot(distance){
-  const bal=Number($('balance').value),risk=Number($('riskPct').value),contract=Number($('contractSize').value);
-  if(!(bal>0&&risk>0&&contract>0&&distance>0)){$('lots').textContent='Isi modal & ukuran kontrak';return;}
-  const riskCash=bal*risk/100,lot=riskCash/(distance*contract);
-  $('lots').textContent=Number.isFinite(lot)?lot.toFixed(2)+' lot (perkiraan)':'—';
- }
+ function clearPlan(){['entry','sl','tp','riskDistance'].forEach(id=>$(id).textContent='—');}
  function updateFeedAge(){if(!state.lastTickAt){$('feedAge').textContent='Feed: —';return;}const sec=Math.floor((Date.now()-state.lastTickAt)/1000);$('feedAge').textContent='Update '+sec+' dtk lalu';if(sec>120){status('Feed stale · WAIT','bad');setSignal('wait','Feed harga tidak diperbarui lebih dari 120 detik.');}}
  $('connectBtn').onclick=connect;$('disconnectBtn').onclick=()=>disconnect();$('symbol').onchange=selectSymbol;$('timeframe').onchange=()=>{if(state.symbol)selectSymbol();};
- ['balance','riskPct','contractSize'].forEach(id=>$(id).addEventListener('input',()=>{const txt=$('riskDistance').textContent;calcLot(Number(txt));}));
  initChart();
  if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 })();
