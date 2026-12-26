@@ -25,7 +25,7 @@
    const decisionTime=base[i].time+baseSec,j=lastClosed(confirm,cfg.confirm,decisionTime),j2=cfg.confirm2?lastClosed(confirm2,cfg.confirm2,decisionTime):-1;
    if(j<54||(cfg.confirm2&&j2<54))continue;
    const c=reading(confirm.slice(0,j+1)),c2=cfg.confirm2?reading(confirm2.slice(0,j2+1)):null;if(!c||(cfg.confirm2&&!c2))continue;
-   const score=cfg.confirm2?(b.score*.48+c.score*.25+c2.score*.17)/.90:(b.score*.62+c.score*.30)/.92;
+   const score=cfg.confirm2?(b.score*.48+c.score*.25+c2.score*.17):(b.score*.62+c.score*.30);
    const side=score>cfg.threshold?'buy':score< -cfg.threshold?'sell':null;if(!side)continue;
    const conflict=cfg.confirm2?((b.score>.22&&(c.score<-.28||c2.score<-.28))||(b.score<-.22&&(c.score>.28||c2.score>.28))):((b.score>.22&&c.score<-.28)||(b.score<-.22&&c.score>.28));
    if(conflict)continue;
