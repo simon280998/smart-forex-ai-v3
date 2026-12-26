@@ -65,7 +65,7 @@
  }
  function analyze(input,key){
   const m1=(input&&input.m1||[]).slice(0,-1),m5=(input&&input.m5||[]).slice(0,-1),m15=(input&&input.m15||[]).slice(0,-1);
-  if(m1.length<120||m5.length<60||m15.length<60)return {status:'training',reason:'AI multi-timeframe membutuhkan minimal 120 candle M1 dan 60 candle masing-masing M5 serta M15.',samples:0};
+  if(m1.length<800||m5.length<160||m15.length<60)return {status:'training',reason:'AI multi-timeframe membutuhkan minimal 800 candle M1, 160 candle M5, dan 60 candle M15.',samples:0};
   const set=samplesFor(m1,m5,m15),latest=m1[m1.length-1].time;
   let model=load(key);
   if(!model||model.lastTime!==latest)model=train(set,key,latest)||model;
