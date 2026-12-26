@@ -44,5 +44,11 @@ jobs:
           grep -q 'runManualAnalysis();' index.html
           grep -q 'height:384px;max-height:384px' index.html
           grep -q 'function persistModeStore' index.html
+          grep -q 'minConfirm:55' index.html
+          grep -q 'state.zoneVisible' index.html
+          grep -q 'state.selectedLogId===id&&state.zoneVisible' index.html
+          grep -q 'recordModeSetup(state.activeMode,setup,true)' index.html
+          grep -q 'evaluateAllModes();return;' index.html
+          grep -q 'smart-forex-ai-v3-shell-16' sw.js
           grep -q 'Grafik candlestick · M1' index.html
           grep -q 'smart-forex-ai-v3-shell-15' sw.js
