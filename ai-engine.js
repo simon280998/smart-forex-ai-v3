@@ -75,5 +75,22 @@
   const decision=confident?candidate:'WAIT';
   const result={status:'ready',decision,candidate,probabilities:{buy,sell,wait},modelProbabilities:{buy:raw[2],sell:raw[0],wait:raw[1]},confidence:top,margin,evidence,m5Bias:c5[0],m15Bias:c15[0],h1Bias:c60[0],d1Bias:c1440[0],alignment:!opposing,regime:rg.name,volatilityRatio:rg.volatilityRatio,samples:model.samples,updates:model.updates,validationAccuracy:model.validationAccuracy,validationCount:model.validationCount,brier:model.brier,reason:confident?'Gabungan model adaptif, momentum M1, tren M5/M15/H1/D1, dan kondisi volatilitas mendukung '+candidate+'.':extreme?'Volatilitas ekstrem; risiko sinyal terlalu tinggi.':opposing?'Tren M5 dan M15 berlawanan kuat dengan kandidat arah.':'Keunggulan arah belum melewati ambang kualitas; menunggu lebih baik daripada memaksakan entry.',trainedAt:model.lastTrainedTime};model.lastInputTime=latest;save(key,model);results.set(cacheKey,result);if(results.size>8)results.delete(results.keys().next().value);return result;
  }
- window.SmartForexAI={analyze,version:VERSION,minimum:MIN};
+
+ function analyzeScalping(input,key){
+  const m1=(input?.m1||[]).slice(0,-1),m5=(input?.m5||[]).slice(0,-1),m15=(input?.m15||[]).slice(0,-1);
+  if(m1.length<240||m5.length<55||m15.length<55)return {status:'training',reason:'Scalping membutuhkan minimal 240 candle M1, 55 candle M5, dan 55 candle M15 yang sudah tertutup.',samples:0};
+  const a1=indicators(m1),a5=indicators(m5),a15=indicators(m15),i=m1.length-1,j5=m5.length-1,j15=m15.length-1;
+  if(!a1.a[i]||!a5.a[j5]||!a15.a[j15])return {status:'training',reason:'Indikator M1/M5/M15 belum siap.',samples:0};
+  const f=feat(m1,a1,i),c5=context(a5,j5),c15=context(a15,j15),rg=regime(m1,a1,i);
+  const trend=.34*f[5]+.24*f[6]+.18*c5[0]+.24*c15[0],momentum=.42*f[0]+.28*f[1]+.18*f[2]+.12*f[7];
+  const evidence=clamp(.56*trend+.34*momentum+clamp(f[10]*.18,-.25,.25),-1,1);
+  const buyRaw=1/(1+Math.exp(-3.2*evidence)),sellRaw=1-buyRaw,volatilityPenalty=rg.volatilityRatio>3.1?.20:rg.volatilityRatio<.45?.10:0;
+  const alignment=Math.sign(c5[0])===Math.sign(c15[0])&&Math.sign(c5[0])!==0;
+  const conflict=(evidence>.2&&(c5[0]<-.55||c15[0]<-.55))||(evidence<-.2&&(c5[0]>.55||c15[0]>.55));
+  const confidence=clamp(Math.max(buyRaw,sellRaw)-volatilityPenalty-(alignment?0:.07),0,1);
+  const decision=conflict||rg.volatilityRatio>4||confidence<.61?'WAIT':buyRaw>sellRaw?'BUY':'SELL';
+  const wait=decision==='WAIT'?.55:Math.max(.08,1-confidence),sum=buyRaw+sellRaw+wait;
+  return {status:'ready',decision,candidate:buyRaw>sellRaw?'BUY':'SELL',probabilities:{buy:buyRaw/sum,sell:sellRaw/sum,wait:wait/sum},confidence,evidence,m5Bias:c5[0],m15Bias:c15[0],alignment,regime:rg.name,volatilityRatio:rg.volatilityRatio,samples:m1.length,reason:conflict?'Konflik arah M5/M15 melawan momentum M1; tunggu konfirmasi.':rg.volatilityRatio>4?'Volatilitas M1 ekstrem; hindari sinyal agresif.':decision==='WAIT'?'Momentum, tren M5/M15, atau keyakinan belum cukup kuat.':'Kombinasi momentum M1, struktur tren, dan konfirmasi M5/M15 mendukung '+decision+'.'};
+ }
+ window.SmartForexAI={analyze,analyzeScalping,version:VERSION,minimum:MIN};
 })();
