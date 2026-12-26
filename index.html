@@ -86,12 +86,6 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   </details>
  </section>
 
- <section class="panel">
-  <b>Lapisan AI eksternal (opsional)</b>
-  <p class="small">Mesin teknikal berjalan lokal tanpa API key. Untuk pendapat AI tambahan, salin ringkasan data ke ChatGPT. Ini bukan koneksi AI otomatis dan tidak memerlukan API key berbayar.</p>
-  <button id="aiBtn" class="secondary" style="width:100%">Salin analisis untuk ChatGPT</button>
-  <div id="copyStatus" class="small" style="margin-top:6px"></div>
- </section>
 
  <section class="panel wide">
   <div class="notice"><b>Peringatan data:</b> feed Deriv adalah harga dari penyedia Deriv, bukan harga Exness Standard MT5. Harga, spread, candle, dan waktu dapat berbeda. Jangan gunakan sinyal ini untuk entry real sebelum membandingkan feed dan mengujinya di akun demo. Jika data terputus, kedaluwarsa, atau candle belum cukup, status harus WAIT.</div>
@@ -203,13 +197,8 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   $('lots').textContent=Number.isFinite(lot)?lot.toFixed(2)+' lot (perkiraan)':'—';
  }
  function updateFeedAge(){if(!state.lastTickAt){$('feedAge').textContent='Feed: —';return;}const sec=Math.floor((Date.now()-state.lastTickAt)/1000);$('feedAge').textContent='Update '+sec+' dtk lalu';if(sec>120){status('Feed stale · WAIT','bad');setSignal('wait','Feed harga tidak diperbarui lebih dari 120 detik.');}}
- function aiPrompt(){
-  const payload={symbol:state.symbol,timeframe:$('timeframe').selectedOptions[0]?.text,price:state.lastPrice,candles:state.candles.slice(-60),indicators:{ema50:$('ema50').textContent,rsi14:$('rsi').textContent},technical_signal:$('signalText').textContent,technical_reason:$('signalReason').textContent};
-  return 'Analisis data market XAUUSD berikut secara konservatif untuk pemula. Jangan mengarang harga. Jika data tidak cukup, jawab WAIT. Jangan menyarankan entry tanpa Stop Loss. Jelaskan risiko dan kondisi invalidasi. Data feed adalah Deriv, bukan harga broker Exness.\\n\\n'+JSON.stringify(payload);
- }
  $('connectBtn').onclick=connect;$('disconnectBtn').onclick=()=>disconnect();$('symbol').onchange=selectSymbol;$('timeframe').onchange=()=>{if(state.symbol)selectSymbol();};
  ['balance','riskPct','contractSize'].forEach(id=>$(id).addEventListener('input',()=>{const txt=$('riskDistance').textContent;calcLot(Number(txt));}));
- $('aiBtn').onclick=async()=>{try{await navigator.clipboard.writeText(aiPrompt());$('copyStatus').textContent='Ringkasan tersalin. Buka ChatGPT dan tempelkan untuk analisis lanjutan.';window.open('https://chatgpt.com/','_blank','noopener');}catch(e){$('copyStatus').textContent='Clipboard tidak tersedia. Izinkan akses clipboard atau gunakan browser HTTPS.';}};
  initChart();
  if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 })();
