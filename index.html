@@ -42,11 +42,12 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   <div class="row" style="margin-top:12px">
    
    <div class="field"><label>Simbol market</label><select id="symbol"><option value="">Hubungkan untuk mencari simbol…</option></select></div>
-   <div class="field"><label>Timeframe</label><select id="timeframe"><option value="60">M1</option><option value="300" selected>M5</option><option value="900">M15</option><option value="3600">H1</option></select></div>
+   <div class="field"><label>Timeframe</label><select id="timeframe"><option value="60">M1</option><option value="300" selected>M5</option><option value="900">M15</option><option value="3600">H1</option><option value="86400">D1</option></select></div>
   </div>
   <div class="small" style="margin-top:7px">Feed publik Deriv tidak memerlukan App ID atau PAT. App ID milikmu sudah tercatat di dashboard, tetapi tidak perlu ditaruh di halaman publik. Simbol emas harus ditemukan dari daftar market aktif; aplikasi tidak akan mengganti XAUUSD dengan instrumen lain secara diam-diam.</div>
-  <div class="chart-head" style="margin-top:14px"><b>Grafik candlestick</b><span class="small" id="chartInfo">Menunggu feed</span></div>
-  <div id="chart"></div>
+  <div class="chart-head" style="margin-top:14px"><b>Grafik candlestick</b><div class="row"><button id="analyzeBtn" class="primary">ANALISA</button><span class="small" id="chartInfo">Menunggu feed</span></div></div>
+  <div id="chartWrap" style="position:relative;width:100%"><div id="chart"></div><canvas id="drawLayer" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3"></canvas></div>
+  <div class="small" style="margin-top:7px">Gambar manual: Support/Resistance · BOS · FVG · Entry · SL · TP. Dua candle terakhir dikecualikan dari konfirmasi struktur.</div>
  </section>
 
  <section class="panel">
@@ -85,7 +86,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
 <script>
 (() => {
  const $ = id => document.getElementById(id);
- const state = {ws:null, connected:false, symbol:'', candles:[], lastTickAt:0, lastPrice:null, timer:null, chart:null, candleSeries:null, ema50Series:null, reconnecting:false};
+ const state = {ws:null, connected:false, symbol:'', candles:[], lastTickAt:0, lastPrice:null, timer:null, chart:null, candleSeries:null, ema50Series:null, reconnecting:false, drawData:null};
  const fmt = n => Number.isFinite(n) ? n.toFixed(2) : '—';
  const timeFmt = t => new Date(t*1000).toLocaleString('id-ID',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'short'});
  function status(text,kind=''){ $('status').textContent=text; $('status').className='pill '+kind; }
@@ -95,7 +96,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   state.chart=LightweightCharts.createChart($('chart'),{layout:{background:{color:'#121d2e'},textColor:'#aebdd0'},grid:{vertLines:{color:'#1e2d40'},horzLines:{color:'#1e2d40'}},rightPriceScale:{borderColor:'#2a3b52'},timeScale:{borderColor:'#2a3b52',timeVisible:true,secondsVisible:false},crosshair:{mode:1}});
   state.candleSeries=state.chart.addCandlestickSeries({upColor:'#21c77a',downColor:'#ff6374',borderVisible:false,wickUpColor:'#21c77a',wickDownColor:'#ff6374'});
   state.ema50Series=state.chart.addLineSeries({color:'#67a9ff',lineWidth:1});
-  new ResizeObserver(()=>state.chart.applyOptions({width:$('chart').clientWidth})).observe($('chart'));
+  new ResizeObserver(()=>{state.chart.applyOptions({width:$('chart').clientWidth});drawOverlay();}).observe($('chart'));
  }
  function send(obj){if(state.ws&&state.ws.readyState===WebSocket.OPEN)state.ws.send(JSON.stringify(obj));}
  function connect(){
@@ -127,7 +128,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
  function selectSymbol(){
   const sym=$('symbol').value;if(!sym||!state.connected)return;
   state.symbol=sym;state.candles=[];state.lastTickAt=0;state.lastPrice=null;
-  state.candleSeries.setData([]);state.ema50Series.setData([]);
+  state.candleSeries.setData([]);state.ema50Series.setData([]);state.drawData=null;drawOverlay();
   const gran=Number($('timeframe').value);
   send({ticks_history:sym,adjust_start_time:1,count:500,end:'latest',granularity:gran,style:'candles'});
   send({ticks:sym,subscribe:1});
@@ -176,9 +177,38 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   const target=dir==='buy'?entry+1.5*distance:entry-1.5*distance;
   $('entry').textContent=fmt(entry);$('sl').textContent=fmt(stop);$('tp').textContent=fmt(target);$('riskDistance').textContent=fmt(distance);
  }
- function clearPlan(){['entry','sl','tp','riskDistance'].forEach(id=>$(id).textContent='—');}
+ 
+function drawAutoAnalysis(){
+ const cs=state.candles.slice(0,-2);
+ if(cs.length<60){state.drawData=null;drawOverlay();setSignal('wait','Minimal 62 candle diperlukan agar dua candle terakhir dikecualikan.');return;}
+ const pivots=[];
+ for(let i=2;i<cs.length-2;i++){let hi=true,lo=true;for(let j=i-2;j<=i+2;j++){if(j===i)continue;if(cs[j].high>=cs[i].high)hi=false;if(cs[j].low<=cs[i].low)lo=false;}if(hi)pivots.push({type:'R',price:cs[i].high});if(lo)pivots.push({type:'S',price:cs[i].low});}
+ const highs=pivots.filter(p=>p.type==='R'),lows=pivots.filter(p=>p.type==='S');
+ const resistance=highs[highs.length-1]||null,support=lows[lows.length-1]||null,last=cs[cs.length-1];
+ let bos=null;if(resistance&&last.close>resistance.price)bos={type:'BOS UP',price:resistance.price};if(support&&last.close<support.price)bos={type:'BOS DOWN',price:support.price};
+ const gaps=[];for(let i=Math.max(2,cs.length-120);i<cs.length;i++){const a=cs[i-2],b=cs[i];if(b.low>a.high)gaps.push({type:'BULL FVG',low:a.high,high:b.low,time:a.time});if(b.high<a.low)gaps.push({type:'BEAR FVG',low:b.high,high:a.low,time:a.time});}
+ const signal=$('signalText').textContent,dir=signal==='BUY'?'buy':signal==='SELL'?'sell':'wait';
+ const entry=Number($('entry').textContent),sl=Number($('sl').textContent),tp=Number($('tp').textContent);
+ const aligned=gaps.filter(g=>dir==='buy'?g.type==='BULL FVG':dir==='sell'?g.type==='BEAR FVG':true);
+ state.drawData={support,resistance,bos,fvg:aligned[aligned.length-1]||null,entry:Number.isFinite(entry)?entry:null,sl:Number.isFinite(sl)?sl:null,tp:Number.isFinite(tp)?tp:null,dir,from:cs[Math.max(0,cs.length-80)].time};
+ drawOverlay();$('chartInfo').textContent='Analisis selesai · '+$('timeframe').selectedOptions[0].text+' · struktur terkonfirmasi';
+ if(dir==='wait')setSignal('wait','Belum ada setup EMA/RSI valid. Level struktur tetap digambar; jangan memaksakan entry.');
+}
+function drawOverlay(){
+ const canvas=$('drawLayer'),wrap=$('chartWrap');if(!canvas||!wrap||!state.chart)return;
+ const w=wrap.clientWidth,h=wrap.clientHeight,dpr=window.devicePixelRatio||1;
+ canvas.width=Math.max(1,Math.floor(w*dpr));canvas.height=Math.max(1,Math.floor(h*dpr));
+ const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+ const d=state.drawData;if(!d)return;const s=state.candleSeries,ts=state.chart.timeScale(),x1=ts.timeToCoordinate(d.from)||0,x2=w-8;
+ function line(price,color,label){const y=s.priceToCoordinate(price);if(y==null)return;ctx.save();ctx.strokeStyle=color;ctx.fillStyle=color;ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(Math.max(0,x1),y);ctx.lineTo(x2,y);ctx.stroke();ctx.setLineDash([]);ctx.font='11px system-ui';ctx.fillText(label+' '+fmt(price),Math.max(5,x2-125),Math.max(12,y-5));ctx.restore();}
+ function zone(low,high,color,label,time){const y1=s.priceToCoordinate(high),y2=s.priceToCoordinate(low);if(y1==null||y2==null)return;const x=ts.timeToCoordinate(time),left=Math.max(0,x==null?x1:x),top=Math.min(y1,y2),height=Math.max(2,Math.abs(y2-y1));ctx.save();ctx.fillStyle=color;ctx.fillRect(left,top,Math.max(2,x2-left),height);ctx.strokeStyle=color;ctx.setLineDash([4,3]);ctx.strokeRect(left,top,Math.max(2,x2-left),height);ctx.fillStyle='#f3f6fb';ctx.font='11px system-ui';ctx.fillText(label,left+5,top+12);ctx.restore();}
+ if(d.support)line(d.support.price,'#21c77a','SUPPORT');if(d.resistance)line(d.resistance.price,'#ff6374','RESISTANCE');if(d.bos)line(d.bos.price,'#ffc15c',d.bos.type);
+ if(d.fvg)zone(d.fvg.low,d.fvg.high,d.fvg.type==='BULL FVG'?'rgba(33,199,122,.20)':'rgba(255,99,116,.20)',d.fvg.type,d.fvg.time);
+ if(d.entry!=null&&d.sl!=null&&d.tp!=null){line(d.entry,'#67a9ff','ENTRY');line(d.sl,'#ff6374','STOP LOSS');line(d.tp,'#21c77a','TAKE PROFIT');}
+}
+function clearPlan(){['entry','sl','tp','riskDistance'].forEach(id=>$(id).textContent='—');}
  function updateFeedAge(){if(!state.lastTickAt){$('feedAge').textContent='Feed: —';return;}const sec=Math.floor((Date.now()-state.lastTickAt)/1000);$('feedAge').textContent='Update '+sec+' dtk lalu';if(sec>120){status('Feed stale · WAIT','bad');setSignal('wait','Feed harga tidak diperbarui lebih dari 120 detik.');}}
- $('connectBtn').onclick=connect;$('disconnectBtn').onclick=()=>disconnect();$('symbol').onchange=selectSymbol;$('timeframe').onchange=()=>{if(state.symbol)selectSymbol();};
+ $('connectBtn').onclick=connect;$('disconnectBtn').onclick=()=>disconnect();$('symbol').onchange=selectSymbol;$('timeframe').onchange=()=>{if(state.symbol){state.drawData=null;drawOverlay();selectSymbol();}};$('analyzeBtn').onclick=()=>{renderAnalysis();drawAutoAnalysis();};
  initChart();
  if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 })();
