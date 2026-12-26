@@ -25,6 +25,12 @@ jobs:
           grep -q "news-intel.js" scripts/prepare-web.mjs
           grep -q "backtest-engine.js" scripts/prepare-web.mjs
           grep -q "window.SmartForexAI" ai-engine.js
+          grep -q "function normalizeCandles" ai-engine.js
+          grep -q "function recordOutcome" ai-engine.js
+          grep -q "adaptiveFloor" ai-engine.js
+          grep -q "recordOutcome(state.symbol,item.mode" index.html
+          grep -q "goldBullish" news-intel.js
+          grep -q "id=\"runBacktestBtn\"" index.html
           grep -q "window.SFNewsIntel" news-intel.js
           grep -q "news-intel.js" index.html
           grep -q "historyTargets:{60:3000,300:2000,900:1000,3600:500,86400:365}" index.html
