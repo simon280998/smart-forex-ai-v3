@@ -10,7 +10,7 @@
 <style>
 :root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--panel2:#18263a;--line:#2a3b52;--text:#e8eef7;--muted:#9eafc4;--green:#21c77a;--red:#ff6374;--amber:#ffc15c;--blue:#67a9ff}
 *{box-sizing:border-box}body{margin:0;background:linear-gradient(180deg,#0b1220,#101b2b);color:var(--text);font:14px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-header{padding:16px 15px 12px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#0b1220ee;backdrop-filter:blur(12px);z-index:5}
+header{padding:16px 15px 12px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#0b1220ee;backdrop-filter:blur(12px);z-index:5}.header-actions{display:flex;align-items:center;gap:8px}.menu-wrap{position:relative}.menu-toggle{min-width:42px;padding:8px 12px;font-size:20px}.menu-pop{display:none;position:absolute;right:0;top:48px;width:230px;padding:12px;background:#142135;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px #0008;z-index:20}.menu-pop.open{display:block}.menu-pop button{width:100%;text-align:left}.menu-status{display:block;margin-top:9px;min-height:28px;overflow-wrap:anywhere}
 .brand{font-weight:800;font-size:17px;letter-spacing:.2px}.sub{color:var(--muted);font-size:11px;margin-top:2px}.pill{border:1px solid var(--line);border-radius:99px;padding:6px 9px;color:var(--muted);font-size:11px;white-space:nowrap}.pill.ok{color:var(--green);border-color:#176b4a}.pill.bad{color:var(--red);border-color:#73313b}
 main{max-width:1050px;margin:auto;padding:12px;display:grid;gap:12px}
 .panel{background:linear-gradient(145deg,var(--panel),#101a29);border:1px solid var(--line);border-radius:15px;padding:13px;box-shadow:0 8px 25px #0002}
@@ -31,7 +31,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
 <body>
 <header>
  <div><div class="brand">◈ SMART FOREX AI V3</div><div class="sub">ON-DEVICE MACHINE LEARNING · DERIV FEED</div></div>
- <div id="status" class="pill">Belum terhubung</div>
+ <div class="header-actions"><div id="status" class="pill">Belum terhubung</div><div class="menu-wrap"><button id="menuToggle" class="secondary menu-toggle" aria-label="Buka menu" aria-expanded="false">⋮</button><div id="appMenu" class="menu-pop"><b>Menu aplikasi</b><button id="updateAppBtn" class="primary" style="margin-top:10px">↻ Update Aplikasi</button><span id="updateStatus" class="small menu-status">Periksa pembaruan versi aplikasi.</span></div></div></div>
 </header>
 <main>
  <section class="panel wide">
@@ -221,20 +221,37 @@ function clearPlan(){['entry','sl','tp','riskDistance'].forEach(id=>$(id).textCo
 </script>
 
 <script>
-// Update notification for standalone Android APK. APK installation always requires Android user confirmation.
-(async function checkAppUpdate(){
+// In-app APK updater. Android installation still requires user confirmation.
+(() => {
+ const $ = id => document.getElementById(id);
  const installedVersion='1.0.0';
  const releaseApi='https://api.github.com/repos/simon280998/smart-forex-ai-v3/releases/latest';
  const compare=(a,b)=>{const x=a.replace(/^v/i,'').split('.').map(Number),y=b.replace(/^v/i,'').split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d;}return 0;};
- try{
-  const response=await fetch(releaseApi,{headers:{Accept:'application/vnd.github+json'}});
-  if(!response.ok)return;
-  const release=await response.json();
-  const apk=(release.assets||[]).find(a=>/\\.apk$/i.test(a.name));
-  if(!apk||compare(release.tag_name||'',installedVersion)<=0)return;
-  const go=window.confirm('Smart Forex AI V3 versi '+release.tag_name+' tersedia. Unduh pembaruan APK sekarang? Android akan meminta konfirmasi sebelum memasang.');
-  if(go)window.location.href=apk.browser_download_url;
- }catch(e){console.log('Pemeriksaan pembaruan dilewati:',e);}
+ $('menuToggle').onclick=()=>{const open=$('appMenu').classList.toggle('open');$('menuToggle').setAttribute('aria-expanded',String(open));};
+ document.addEventListener('click',e=>{if(!$('appMenu').contains(e.target)&&!$('menuToggle').contains(e.target)){$('appMenu').classList.remove('open');$('menuToggle').setAttribute('aria-expanded','false');}});
+ $('updateAppBtn').onclick=async()=>{
+  const btn=$('updateAppBtn'),out=$('updateStatus');
+  btn.disabled=true;btn.textContent='Memeriksa pembaruan…';out.textContent='Menghubungi server rilis Smart Forex AI V3…';
+  try{
+   const response=await fetch(releaseApi,{headers:{Accept:'application/vnd.github+json'},cache:'no-store'});
+   if(!response.ok)throw new Error('Server pembaruan tidak dapat diakses ('+response.status+').');
+   const release=await response.json();
+   const apk=(release.assets||[]).find(a=>/\.apk$/i.test(a.name));
+   if(!apk)throw new Error('APK belum tersedia pada rilis terbaru.');
+   const latest=(release.tag_name||'').replace(/^v/i,'');
+   if(!latest||compare(latest,installedVersion)<=0){out.textContent='Aplikasi sudah menggunakan versi terbaru ('+installedVersion+').';return;}
+   out.textContent='Versi '+latest+' tersedia. Mengunduh APK…';
+   const nativeUpdater=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.ApkUpdater;
+   if(nativeUpdater&&typeof nativeUpdater.downloadAndInstall==='function'){
+    await nativeUpdater.downloadAndInstall({url:apk.browser_download_url,fileName:'Smart-Forex-AI-V3-update.apk'});
+    out.textContent='Unduhan selesai. Ikuti konfirmasi pemasangan Android.';
+   }else{
+    out.textContent='Membuka unduhan APK. Jika diminta, izinkan unduhan lalu pasang APK.';
+    window.location.href=apk.browser_download_url;
+   }
+  }catch(error){out.textContent=error.message||'Pembaruan gagal. Coba lagi nanti.';}
+  finally{btn.disabled=false;btn.textContent='↻ Update Aplikasi';}
+ };
 })();
 </script>
 </body>
