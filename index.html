@@ -188,7 +188,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   if(!state.connected||!state.symbol)return;
   const gran=granOverride||state.historyQueue.shift();
   if(!gran){state.historyActive=null;$('chartInfo').textContent='Riwayat selesai · M1 '+state.mtfCandles[60].length+'/'+state.historyTargets[60]+' · M5 '+state.mtfCandles[300].length+'/'+state.historyTargets[300]+' · M15 '+state.mtfCandles[900].length+'/'+state.historyTargets[900]+' · H1 '+state.mtfCandles[3600].length+'/'+state.historyTargets[3600]+' · D1 '+state.mtfCandles[86400].length+'/'+state.historyTargets[86400]';renderAnalysis();return;}
-  const req=++state.historySeq,remaining=Math.max(0,state.historyTargets[gran]-state.mtfCandles[gran].length),count=countOverride??Math.min(1000,Math.max(100,remaining)),end=endOverride||'latest';
+  const req=++state.historySeq,remaining=Math.max(0,state.historyTargets[gran]-state.mtfCandles[gran].length),count=Math.min(1000,Math.max(100,countOverride??remaining)),end=endOverride||'latest';
   state.historyReqs[req]={gran,count,end};state.historyActive=req;
   send({ticks_history:state.symbol,adjust_start_time:1,count,end,granularity:gran,style:'candles',req_id:req});
  }
@@ -211,7 +211,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   const epoch=Number(tick.epoch),price=Number(tick.quote);if(!Number.isFinite(epoch)||!Number.isFinite(price))return;
   state.lastTickAt=Date.now();state.lastPrice=price;
   $('price').textContent=price.toFixed(2);$('priceMeta').textContent='Deriv · '+state.symbol+' · '+timeFmt(epoch);
-  let selectedNewBar=false,m1NewBar=false;[60,300,900,3600,86400].forEach(sec=>{const rows=state.mtfCandles[sec],bucket=Math.floor(epoch/sec)*sec;let last=rows[rows.length-1];const isNew=!last||bucket>last.time;if(isNew){last={time:bucket,open:price,high:price,low:price,close:price};rows.push(last);}else if(bucket===last.time){last.high=Math.max(last.high,price);last.low=Math.min(last.low,price);last.close=price;}const maxBars=state.historyTargets[sec]+100;if(rows.length>maxBars)rows.splice(0,rows.length-maxBars);if(sec===60&&isNew)m1NewBar=true;if(sec===Number($('timeframe').value)){state.candles=rows;state.candleSeries.update(last);selectedNewBar=isNew;}});if(m1NewBar&&state.mtfCandles[60].length>1){settleForwardTrade(state.mtfCandles[60][state.mtfCandles[60].length-2]);if(state.mtfCandles[60].length-state.lastCacheSaveBars>=10){persistHistoryCache();state.lastCacheSaveBars=state.mtfCandles[60].length;}}
+  let selectedNewBar=false,m1NewBar=false;[60,300,900,3600,86400].forEach(sec=>{const rows=state.mtfCandles[sec],bucket=Math.floor(epoch/sec)*sec;let last=rows[rows.length-1];const isNew=!last||bucket>last.time;if(isNew){last={time:bucket,open:price,high:price,low:price,close:price};rows.push(last);}else if(bucket===last.time){last.high=Math.max(last.high,price);last.low=Math.min(last.low,price);last.close=price;}const maxBars=state.historyTargets[sec]+100;if(rows.length>maxBars)rows.splice(0,rows.length-maxBars);if(sec===60&&isNew)m1NewBar=true;if(sec===Number($('timeframe').value)){state.candles=rows;state.candleSeries.update(last);selectedNewBar=isNew;}});if(m1NewBar&&state.mtfCandles[60].length>1){settleForwardTrade(state.mtfCandles[60][state.mtfCandles[60].length-2]);if(++state.lastCacheSaveBars>=10){persistHistoryCache();state.lastCacheSaveBars=0;}}
   
   if(selectedNewBar&&state.autoScroll)centerLastCandle();renderAnalysis();drawOverlay();updateFeedAge();
  }
