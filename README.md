@@ -20,7 +20,7 @@ Aplikasi memakai Deriv public WebSocket endpoint (tanpa autentikasi) untuk data 
 ## Catatan penting
 - Harga Deriv tidak sama persis dengan harga Exness Standard MT5. Bandingkan spread dan harga di Exness sebelum keputusan trading.
 - Ini bukan koneksi ke akun Exness/MT5. Tidak meminta password, token Exness, atau melakukan order.
-- Analisis teknikal dihitung lokal. Tombol AI menyalin ringkasan data ke ChatGPT untuk penilaian tambahan; tidak ada AI API otomatis dan tidak ada biaya API wajib.
+- Analisis teknikal dihitung otomatis secara lokal berdasarkan data market; tidak ada tombol analisis eksternal atau AI API otomatis.
 - Ukuran kontrak XAUUSD untuk kalkulator lot harus diisi sesuai spesifikasi simbol Exness yang berlaku pada akunmu. Jangan menganggap nilai tertentu benar tanpa verifikasi.
 - Sinyal WAIT jika data tidak cukup atau feed stale (>120 detik).
 - Gunakan akun demo terlebih dahulu. Tidak menjanjikan profit.
