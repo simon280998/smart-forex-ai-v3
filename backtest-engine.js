@@ -19,7 +19,7 @@
   const base=all[cfg.base],confirm=all[cfg.confirm],confirm2=cfg.confirm2?all[cfg.confirm2]:[];
   const report={mode,symbol:String(input?.symbol||''),data:{m1:all[60].length,m5:all[300].length,m15:all[900].length,h1:all[3600].length,d1:all[86400].length},trades:0};
   if(base.length<120||confirm.length<55||(cfg.confirm2&&confirm2.length<55)){return {status:'insufficient',reason:'Riwayat belum cukup untuk backtest mode '+mode+'. Diperlukan minimal 120 candle timeframe utama dan 55 candle timeframe konfirmasi.',...report};}
-  const baseSec=cfg.base,signals=[];
+  const baseSec=cfg.base,alignedConfirm=lastClosed(confirm,cfg.confirm,base[base.length-2].time+baseSec);report.alignedConfirm=alignedConfirm+1;if(alignedConfirm<54)return {status:'insufficient',reason:'Riwayat timeframe konfirmasi yang selaras waktunya baru '+(alignedConfirm+1)+' candle; perlu minimal 55 candle tertutup sebelum akhir histori timeframe utama.',...report};const signals=[];
   for(let i=54;i<base.length-2;i++){
    const b=reading(base.slice(0,i+1));if(!b)continue;
    const decisionTime=base[i].time+baseSec,j=lastClosed(confirm,cfg.confirm,decisionTime),j2=cfg.confirm2?lastClosed(confirm2,cfg.confirm2,decisionTime):-1;
