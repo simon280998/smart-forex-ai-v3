@@ -77,10 +77,11 @@
   const m5Bias=contextFeatures(m5,a5,j5)[0],m15Bias=contextFeatures(m15,a15,j15)[0];
   const align=top.k===2?(m5Bias>-.15&&m15Bias>-.15):top.k===0?(m5Bias<.15&&m15Bias<.15):false;
   const candidate=top.k===2?'BUY':top.k===0?'SELL':'WAIT';
-  const confident=top.v>=.48&&margin>=.08&&top.k!==1&&align;
+  const atrWindow=a1.atr.slice(Math.max(14,i-50),i+1).filter(v=>v>0).sort((a,b)=>a-b),medianAtr=atrWindow.length?atrWindow[Math.floor(atrWindow.length/2)]:a1.atr[i],volatilityRatio=medianAtr>0?a1.atr[i]/medianAtr:1,volatilityExtreme=volatilityRatio>2.5;
+  const confident=top.v>=.48&&margin>=.08&&top.k!==1&&align&&!volatilityExtreme;
   const decision=confident?candidate:'WAIT';
   const regime=Math.abs(m15Bias)>.35?'TREND KUAT':Math.abs(m15Bias)>.12?'TREND LEMAH':'SIDEWAYS / NETRAL';
-  return {status:'ready',decision,candidate,probabilities:{sell:p[0],wait:p[1],buy:p[2]},confidence:top.v,margin,m5Bias,m15Bias,alignment:align,regime,samples:model.samples,validationAccuracy:model.validationAccuracy,validationCount:model.validationCount,reason:confident?'Sinyal '+candidate+' lolos skor model dan konfirmasi M5/M15.':!align?'Arah M1 belum didukung konfirmasi M5/M15; WAIT.':'Keyakinan model belum cukup; WAIT.',trainedAt:model.trainedAt};
+  return {status:'ready',decision,candidate,probabilities:{sell:p[0],wait:p[1],buy:p[2]},confidence:top.v,margin,m5Bias,m15Bias,alignment:align,regime,volatilityRatio,volatilityExtreme,samples:model.samples,validationAccuracy:model.validationAccuracy,validationCount:model.validationCount,reason:confident?'Sinyal '+candidate+' lolos skor model dan konfirmasi M5/M15.':volatilityExtreme?'Volatilitas M1 terlalu ekstrem dibanding rata-rata; WAIT.':!align?'Arah M1 belum didukung konfirmasi M5/M15; WAIT.':'Keyakinan model belum cukup; WAIT.',trainedAt:model.trainedAt};
  }
  window.SmartForexAI={analyze,version:VERSION};
 })();
