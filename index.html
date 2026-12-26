@@ -41,10 +41,11 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   </div>
   <div class="row" style="margin-top:12px">
    
-   <div class="field"><label>Simbol market</label><select id="symbol"><option value="">Hubungkan untuk mencari simbol…</option></select></div>
+   <div class="field"><label>Cari market</label><input id="marketSearch" type="search" placeholder="Cari EURUSD, Gold, Bitcoin…" autocomplete="off"></div>
+   <div class="field"><label>Semua market Deriv</label><select id="symbol"><option value="">Hubungkan untuk memuat market…</option></select><div class="small" id="marketCount">Market belum dimuat</div></div>
    <div class="field"><label>Timeframe</label><select id="timeframe"><option value="60">M1</option><option value="300" selected>M5</option><option value="900">M15</option><option value="3600">H1</option><option value="86400">D1</option></select></div>
   </div>
-  <div class="small" style="margin-top:7px">Feed publik Deriv tidak memerlukan App ID atau PAT. App ID milikmu sudah tercatat di dashboard, tetapi tidak perlu ditaruh di halaman publik. Simbol emas harus ditemukan dari daftar market aktif; aplikasi tidak akan mengganti XAUUSD dengan instrumen lain secara diam-diam.</div>
+  <div class="small" style="margin-top:7px">Daftar market dimuat langsung dari seluruh simbol aktif Deriv: forex, komoditas, indeks saham, kripto, dan indeks sintetis/derived jika tersedia. Ketersediaan mengikuti feed Deriv, bukan seluruh katalog broker MT5.</div>
   <div class="chart-head" style="margin-top:14px"><b>Grafik candlestick</b><div class="row"><button id="analyzeBtn" class="primary">ANALISA</button><span class="small" id="chartInfo">Menunggu feed</span></div></div>
   <div id="chartWrap" style="position:relative;width:100%"><div id="chart"></div><canvas id="drawLayer" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3"></canvas></div>
   <div class="chart-controls"><button id="autoScrollBtn" class="secondary" aria-pressed="false">Auto gulir ke candle terakhir</button></div>
@@ -91,7 +92,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
 <script>
 (() => {
  const $ = id => document.getElementById(id);
- const state = {ws:null, connected:false, symbol:'', candles:[], lastTickAt:0, lastPrice:null, timer:null, chart:null, candleSeries:null, ema50Series:null, bbUpperSeries:null, bbMiddleSeries:null, bbLowerSeries:null, reconnecting:false, drawData:null, autoScroll:false};
+ const state = {ws:null, connected:false, symbol:'', marketSymbols:[], candles:[], lastTickAt:0, lastPrice:null, timer:null, chart:null, candleSeries:null, ema50Series:null, bbUpperSeries:null, bbMiddleSeries:null, bbLowerSeries:null, reconnecting:false, drawData:null, autoScroll:false};
  const fmt = n => Number.isFinite(n) ? n.toFixed(2) : '—';
  const timeFmt = t => new Date(t*1000).toLocaleString('id-ID',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'short'});
  function status(text,kind=''){ $('status').textContent=text; $('status').className='pill '+kind; }
@@ -124,14 +125,41 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
   ws.onclose=()=>{state.connected=false;clearInterval(state.timer);$('connectBtn').disabled=false;$('disconnectBtn').disabled=true;if(state.lastTickAt)status('Koneksi terputus','bad');else status('Tidak terhubung','bad');};
  }
  function disconnect(show=true){if(state.timer)clearInterval(state.timer);if(state.ws){state.ws.onclose=null;state.ws.close();}state.ws=null;state.connected=false;$('connectBtn').disabled=false;$('disconnectBtn').disabled=true;if(show)status('Diputuskan');}
+ function marketTitle(m){
+  const labels={forex:'Forex',commodities:'Komoditas',indices:'Indeks saham',stocks:'Saham',cryptocurrency:'Kripto',crypto:'Kripto',synthetic_index:'Indeks sintetis',derived:'Indeks sintetis',basket_index:'Basket indeks'};
+  return labels[String(m||'').toLowerCase()]||String(m||'Market lain').replace(/_/g,' ').replace(/\\b\\w/g,c=>c.toUpperCase());
+ }
+ function renderSymbolOptions(preferred){
+  const sel=$('symbol'),query=($('marketSearch').value||'').trim().toLowerCase(),previous=preferred||sel.value;
+  const filtered=state.marketSymbols.filter(x=>(x.name+' '+x.symbol+' '+x.market+' '+x.submarket+' '+x.subgroup).toLowerCase().includes(query));
+  sel.innerHTML='';
+  if(!filtered.length){sel.innerHTML='<option value="">Market tidak ditemukan</option>';$('marketCount').textContent=state.marketSymbols.length+' market tersedia';return;}
+  const groups=new Map();
+  filtered.forEach(x=>{const key=x.market||'other';if(!groups.has(key))groups.set(key,[]);groups.get(key).push(x);});
+  [...groups.keys()].sort((a,b)=>marketTitle(a).localeCompare(marketTitle(b))).forEach(key=>{
+   const og=document.createElement('optgroup');og.label=marketTitle(key);
+   groups.get(key).sort((a,b)=>a.name.localeCompare(b.name)).forEach(x=>{
+    const o=document.createElement('option');o.value=x.symbol;o.textContent=x.name+' ('+x.symbol+')'+(x.exchange_is_open===0?' · tutup':'')+(x.is_trading_suspended===1?' · suspend':'');og.appendChild(o);
+   });
+   sel.appendChild(og);
+  });
+  const keep=filtered.find(x=>x.symbol===previous);
+  const preferredGold=filtered.find(x=>/gold|xau/i.test(x.name+' '+x.symbol));
+  const preferredForex=filtered.find(x=>x.market==='forex');
+  sel.value=(keep||preferredGold||preferredForex||filtered[0]).symbol;
+  $('marketCount').textContent=filtered.length+' dari '+state.marketSymbols.length+' market tersedia';
+ }
  function populateSymbols(list){
-  const matches=list.filter(x=>/gold|xau|bitcoin|btc/i.test([x.underlying_symbol_name,x.display_name,x.underlying_symbol,x.symbol,x.market,x.submarket,x.subgroup].filter(Boolean).join(' ')));
-  const sel=$('symbol');sel.innerHTML='';
-  if(!matches.length){sel.innerHTML='<option value="">XAUUSD/BTCUSD tidak ditemukan</option>';status('Feed aktif · simbol belum ditemukan','bad');$('chartInfo').textContent='Tidak ada simbol XAUUSD atau BTCUSD pada daftar aktif Deriv.';return;}
-  matches.forEach(x=>{const o=document.createElement('option');const sym=x.underlying_symbol||x.symbol;const name=x.underlying_symbol_name||x.display_name||sym;o.value=sym;o.textContent=name+' ('+sym+')';sel.appendChild(o);});
-  const preferred=matches.find(x=>/gold|xau/i.test([x.underlying_symbol_name,x.display_name,x.underlying_symbol,x.symbol].filter(Boolean).join(' ')))||matches[0];
-  sel.value=preferred.underlying_symbol||preferred.symbol;
-  status('Feed aktif · XAUUSD dan BTCUSD jika tersedia','ok');$('chartInfo').textContent=matches.length+' simbol emas/Bitcoin ditemukan. Pilih XAUUSD atau BTCUSD dari daftar.';
+  state.marketSymbols=list.map(x=>({
+   symbol:x.underlying_symbol||x.symbol,
+   name:x.underlying_symbol_name||x.display_name||x.underlying_symbol||x.symbol,
+   market:x.market||'other',submarket:x.submarket||'',subgroup:x.subgroup||'',
+   exchange_is_open:x.exchange_is_open,is_trading_suspended:x.is_trading_suspended
+  })).filter(x=>x.symbol);
+  if(!state.marketSymbols.length){$('symbol').innerHTML='<option value="">Daftar market kosong</option>';status('Feed aktif · market kosong','bad');$('chartInfo').textContent='Deriv tidak mengirim simbol aktif.';return;}
+  renderSymbolOptions();
+  status('Feed aktif · '+state.marketSymbols.length+' market','ok');
+  $('chartInfo').textContent=state.marketSymbols.length+' simbol aktif dimuat dari Deriv. Cari atau pilih kategori market.';
   selectSymbol();
  }
  function selectSymbol(){
@@ -214,7 +242,7 @@ function drawOverlay(){
 }
 function clearPlan(){['entry','sl','tp','riskDistance'].forEach(id=>$(id).textContent='—');}
  function updateFeedAge(){if(!state.lastTickAt){$('feedAge').textContent='Feed: —';return;}const sec=Math.floor((Date.now()-state.lastTickAt)/1000);$('feedAge').textContent='Update '+sec+' dtk lalu';if(sec>120){status('Feed stale · WAIT','bad');setSignal('wait','Feed harga tidak diperbarui lebih dari 120 detik.');}}
- $('connectBtn').onclick=connect;$('disconnectBtn').onclick=()=>disconnect();$('autoScrollBtn').onclick=()=>{state.autoScroll=!state.autoScroll;$('autoScrollBtn').textContent=state.autoScroll?'Auto gulir: Aktif':'Auto gulir ke candle terakhir';$('autoScrollBtn').setAttribute('aria-pressed',String(state.autoScroll));if(state.autoScroll)centerLastCandle();};$('symbol').onchange=selectSymbol;$('timeframe').onchange=()=>{if(state.symbol){state.drawData=null;drawOverlay();selectSymbol();}};
+ $('connectBtn').onclick=connect;$('disconnectBtn').onclick=()=>disconnect();$('autoScrollBtn').onclick=()=>{state.autoScroll=!state.autoScroll;$('autoScrollBtn').textContent=state.autoScroll?'Auto gulir: Aktif':'Auto gulir ke candle terakhir';$('autoScrollBtn').setAttribute('aria-pressed',String(state.autoScroll));if(state.autoScroll)centerLastCandle();};$('symbol').onchange=selectSymbol;$('marketSearch').oninput=()=>{const current=$('symbol').value;renderSymbolOptions(current);if($('symbol').value!==current)selectSymbol();};$('timeframe').onchange=()=>{if(state.symbol){state.drawData=null;drawOverlay();selectSymbol();}};
  async function runManualAnalysis(){
   const btn=$('analyzeBtn');if(btn.disabled)return;
   btn.disabled=true;btn.textContent='MENGANALISIS…';$('chartInfo').textContent='Menjalankan analisis AI lokal…';
