@@ -27,7 +27,7 @@ jobs:
 
       - name: Check historical paging and local cache
         run: |
-          grep -q "Math.min(1000,Math.max(100,remaining))" index.html
+          grep -q "count=Math.min(1000,Math.max(100,countOverride??remaining))" index.html
           grep -q "function persistHistoryCache" index.html
           grep -q "function restoreHistoryCache" index.html
           grep -q "smart-forex-ai-v3-shell-12" sw.js
