@@ -92,13 +92,14 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:6px 12px 25px
 
 
  <section class="panel wide">
-  <section class="panel wide" id="performancePanel"><div class="row between"><b>AI PERFORMANCE · FORWARD TEST</b><span class="pill">Hasil simulasi dari candle Deriv</span></div><div class="grid" style="margin-top:10px"><div class="metric"><span>TP tercapai</span><b id="perfWins">0</b></div><div class="metric"><span>SL tercapai</span><b id="perfLosses">0</b></div><div class="metric"><span>Masih berjalan</span><b id="perfOpen">0</b></div><div class="metric"><span>Win rate terukur</span><b id="perfWinRate">—</b></div></div><p class="small" id="perfNote" style="margin-top:8px">Statistik mulai dihitung setelah sinyal baru tercatat dan candle berikutnya terbentuk. Hasil simulasi bukan hasil transaksi broker.</p></section><div class="notice"><b>Peringatan data:</b> feed Deriv adalah harga dari penyedia Deriv, bukan harga Exness Standard MT5. Harga, spread, candle, dan waktu dapat berbeda. Jangan gunakan sinyal ini untuk entry real sebelum membandingkan feed dan mengujinya di akun demo. Jika data terputus, kedaluwarsa, atau candle belum cukup, status harus WAIT.</div>
+  <section class="panel wide" id="performancePanel"><div class="row between"><b>AI PERFORMANCE · FORWARD & HISTORICAL TEST</b><span class="pill">Simulasi candle Deriv</span></div><div class="small" style="margin-top:8px">Forward-test mengikuti sinyal yang tercatat saat berjalan. Backtest memakai riwayat candle tertutup untuk mengevaluasi strategi mode yang dipilih.</div><div class="grid" style="margin-top:10px"><div class="metric"><span>TP forward</span><b id="perfWins">0</b></div><div class="metric"><span>SL forward</span><b id="perfLosses">0</b></div><div class="metric"><span>Masih berjalan</span><b id="perfOpen">0</b></div><div class="metric"><span>Win rate forward</span><b id="perfWinRate">—</b></div></div><div class="row between" style="margin-top:14px"><b>BACKTEST HISTORIS · <span id="backtestMode">SCALPING</span></b><button type="button" class="secondary" id="runBacktestBtn">Jalankan backtest</button></div><div class="grid" style="margin-top:9px"><div class="metric"><span>Jumlah transaksi</span><b id="btTrades">—</b></div><div class="metric"><span>Win rate</span><b id="btWinRate">—</b></div><div class="metric"><span>Profit factor</span><b id="btProfitFactor">—</b></div><div class="metric"><span>Expectancy (R)</span><b id="btExpectancy">—</b></div><div class="metric"><span>Max drawdown (R)</span><b id="btDrawdown">—</b></div><div class="metric"><span>Out-of-sample win rate</span><b id="btOosWinRate">—</b></div></div><p class="small" id="backtestNote" style="margin-top:8px">Belum ada backtest. Pilih mode dan jalankan backtest setelah riwayat market selesai dimuat.</p><p class="small" id="perfNote" style="margin-top:6px">Forward-test bukan hasil transaksi broker.</p></section><div class="notice"><b>Peringatan data:</b> feed Deriv adalah harga dari penyedia Deriv, bukan harga Exness Standard MT5. Harga, spread, candle, dan waktu dapat berbeda. Jangan gunakan sinyal ini untuk entry real sebelum membandingkan feed dan mengujinya di akun demo. Jika data terputus, kedaluwarsa, atau candle belum cukup, status harus WAIT.</div>
   <p class="small">Aplikasi ini hanya membaca data publik. Tidak meminta password Exness/MT5, tidak menempatkan order, dan tidak menjamin profit. Analisis bersifat edukasi; verifikasi semua level di platform broker.</p>
  </section>
 </main>
 <footer>Chart engine: TradingView Lightweight Charts™ · Open-source Apache 2.0 · Data: Deriv public market feed · V3 · Adaptive Hybrid AI</footer>
 <script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
 <script src="./ai-engine.js"></script>
+<script src="./backtest-engine.js"></script>
 <script src="./news-intel.js"></script>
 <script>
 (() => {
@@ -420,6 +421,18 @@ function clearPlan(){['entry','sl','tp','riskDistance'].forEach(id=>$(id).textCo
   }finally{btn.disabled=false;btn.textContent='ANALISA '+modeConfig(state.activeMode).name;}
  }
  $('analyzeBtn').onclick=runManualAnalysis;
+ function runHistoricalBacktest(){
+  const btn=$('runBacktestBtn'),note=$('backtestNote');if(!window.SFBacktest){note.textContent='Mesin backtest belum berhasil dimuat.';return;}
+  btn.disabled=true;btn.textContent='MENGUJI…';$('backtestMode').textContent=state.activeMode.toUpperCase();
+  try{
+   const result=window.SFBacktest.run({mode:state.activeMode,symbol:state.symbol,m1:state.mtfCandles[60],m5:state.mtfCandles[300],m15:state.mtfCandles[900],m60:state.mtfCandles[3600],m1440:state.mtfCandles[86400]});
+   if(result.status!=='ready'){note.textContent=result.reason+' Data tersedia: M1 '+result.data.m1+', M5 '+result.data.m5+', M15 '+result.data.m15+', H1 '+result.data.h1+', D1 '+result.data.d1+'.';return;}
+   const s=result.summary,o=result.outOfSample,percent=v=>v==null?'—':(v*100).toFixed(1)+'%',number=v=>v==null?'—':Number(v).toFixed(2);
+   $('btTrades').textContent=s.trades;$('btWinRate').textContent=percent(s.winRate);$('btProfitFactor').textContent=s.profitFactor==null?'∞':number(s.profitFactor);$('btExpectancy').textContent=number(s.expectancy);$('btDrawdown').textContent=number(s.maxDrawdownR);$('btOosWinRate').textContent=percent(o.winRate);
+   note.textContent='Mode '+result.mode.toUpperCase()+' · '+s.wins+' TP / '+s.losses+' SL / '+s.expired+' timeout. OOS: '+o.trades+' transaksi, expectancy '+number(o.expectancy)+'R. '+result.method+' Tidak memasukkan spread, komisi, slippage, atau perbedaan feed broker; hasil historis bukan jaminan profit.';
+  }catch(e){note.textContent='Backtest gagal: '+(e?.message||'kesalahan tidak diketahui');}
+  finally{btn.disabled=false;btn.textContent='Jalankan backtest';}
+ }
  function renderNews(){
   const n=window.SFNewsIntel?window.SFNewsIntel.getStatus():null;if(!n)return;
   const badge=$('newsRisk'),summary=$('newsSummary'),list=$('newsItems'),updated=$('newsUpdated');
@@ -431,6 +444,7 @@ function clearPlan(){['entry','sl','tp','riskDistance'].forEach(id=>$(id).textCo
   updated.textContent=n.updatedAt?'Pembaruan terakhir: '+new Date(n.updatedAt).toLocaleTimeString('id-ID')+' · GDELT DOC API':'Sumber eksternal: GDELT DOC API · pembaruan berkala 5 menit.';
  }
  window.addEventListener('sfa-news-update',renderNews);
+ $('runBacktestBtn').onclick=runHistoricalBacktest;
  initChart();renderForward();renderNews();selectMode('scalping');
  if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 })();
